@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+
+{% block title %}{{ code }} — Athenaeum{% endblock %}
+
+{% block content %}
+<section class="narrow-page" style="text-align:center">
+  <h1 class="page-title">{{ code }}</h1>
+  <p class="page-sub">{{ message }}</p>
+  <a class="btn ghost" href="{{ url_for('catalog.catalog') }}">Back to the catalogue</a>
+</section>
+{% endblock %}

@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Reading List — A Private Library</title>
+<link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+<div id="app">
+  <header class="topbar">
+    <a class="wordmark" href="#/">
+      <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M4 4h4.5v16H4zM9.5 4H14v16H9.5zM4 4v1h16.5l-2 16H4z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/><path d="M16.5 4l2 16h-4l-2-16z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></svg>
+      <span>The Reading List</span>
+    </a>
+    <nav class="nav" id="nav">
+      <a href="#/" data-nav="catalog">Catalog</a>
+      <a href="#/shelf" data-nav="shelf">My Shelf</a>
+      <a href="#/locations" data-nav="locations">Locations</a>
+    </nav>
+    <div class="auth" id="auth-area"></div>
+  </header>
+  <main id="main"></main>
+  <footer class="footer">
+    <span>The Reading List</span>
+    <span>Five thousand volumes, gathered quietly</span>
+  </footer>
+</div>
+<div id="toast" class="toast" role="status"></div>
+<div id="auth-modal" class="modal-backdrop" hidden>
+  <div class="modal">
+    <button class="modal-close" id="auth-modal-close" aria-label="Close">×</button>
+    <h2 id="auth-title">Sign in</h2>
+    <p class="modal-sub" id="auth-sub">Enter your library details.</p>
+    <form id="auth-form" novalidate>
+      <div id="auth-name-row" hidden>
+        <label for="auth-name">Your name</label>
+        <input id="auth-name" name="name" type="text" autocomplete="name">
+      </div>
+      <label for="auth-email">Email</label>
+      <input id="auth-email" name="email" type="email" autocomplete="email" required>
+      <label for="auth-password">Password</label>
+      <input id="auth-password" name="password" type="password" autocomplete="current-password" required>
+      <p class="form-error" id="auth-error" hidden></p>
+      <button class="btn btn-primary" type="submit" id="auth-submit">Sign in</button>
+    </form>
+    <p class="modal-alt">
+      <span id="auth-alt-text">New to the list?</span>
+      <button id="auth-toggle" type="button">Create an account</button>
+    </p>
+  </div>
+</div>
+<script type="module" src="/static/app.js"></script>
+</body>
+</html>

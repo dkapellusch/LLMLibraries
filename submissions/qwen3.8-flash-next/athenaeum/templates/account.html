@@ -1,0 +1,97 @@
+{% extends "base.html" %}
+{% from "_macros.html" import postform %}
+
+{% block title %}Account — Athenaeum{% endblock %}
+
+{% block content %}
+<h1 class="page-title">{{ current_user['name'] }}</h1>
+<p class="page-sub">Member since {{ current_user['joined'] }}</p>
+
+{% if notices %}
+<section class="panel">
+  <h2 class="panel-title">Notices</h2>
+  <ul class="notice-list">
+    {% for n in notices %}
+    <li><p>{{ n['body'] }}</p><p class="meta-sub">{{ n['created_at'][:16] }}</p></li>
+    {% endfor %}
+  </ul>
+</section>
+{% endif %}
+
+<section class="panel">
+  <h2 class="panel-title">Loaned to you</h2>
+  {% if loans %}
+  <table class="ledger">
+    <thead><tr>
+      <th>Title</th><th>Room</th><th>Due</th><th></th>
+    </tr></thead>
+    <tbody>
+      {% for lo in loans %}
+      <tr class="{{ 'overdue' if lo['due'] < today }}">
+        <td>
+          <a href="{{ url_for('catalog.book', book_id=lo['book_id']) }}">{{ lo['title'] }}</a>
+          <span class="meta-sub">{{ lo['author'] }}</span>
+        </td>
+        <td class="meta-sub">{{ lo['location'] }}</td>
+        <td>{{ lo['due'] }}</td>
+        <td class="row-actions">
+          {{ postform(url_for('catalog.renew', loan_id=lo['id']), 'Renew', 'btn ghost small') }}
+          {{ postform(url_for('catalog.return_copy', loan_id=lo['id']), 'Return', 'btn small') }}
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <p class="empty">Nothing out at the moment.</p>
+  {% endif %}
+</section>
+
+<section class="panel">
+  <h2 class="panel-title">Queued</h2>
+  {% if holds %}
+  <table class="ledger">
+    <thead><tr><th>Title</th><th>Queue</th><th>Placed</th><th></th></tr></thead>
+    <tbody>
+      {% for h in holds %}
+      <tr>
+        <td>
+          <a href="{{ url_for('catalog.book', book_id=h['book_id']) }}">{{ h['title'] }}</a>
+          <span class="meta-sub">{{ h['author'] }}</span>
+        </td>
+        <td>{% if h['ready'] %}<a class="ready" href="{{ url_for('catalog.book', book_id=h['book_id']) }}">Ready</a>{% else %}#{{ h['position'] }}{% endif %}</td>
+        <td class="meta-sub">{{ h['placed_at'][:10] }}</td>
+        <td class="row-actions">
+          {{ postform(url_for('catalog.unhold', book_id=h['book_id']), 'Leave queue', 'btn ghost small') }}
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <p class="empty">No titles queued.</p>
+  {% endif %}
+</section>
+
+<section class="panel">
+  <h2 class="panel-title">Recently returned</h2>
+  {% if history %}
+  <table class="ledger">
+    <thead><tr><th>Title</th><th>Returned</th></tr></thead>
+    <tbody>
+      {% for lo in history %}
+      <tr>
+        <td>
+          <a href="{{ url_for('catalog.book', book_id=lo['book_id']) }}">{{ lo['title'] }}</a>
+          <span class="meta-sub">{{ lo['author'] }}</span>
+        </td>
+        <td class="meta-sub">{{ lo['returned_at'][:10] }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <p class="empty">No returns on record.</p>
+  {% endif %}
+</section>
+{% endblock %}

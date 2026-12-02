@@ -1,0 +1,32 @@
+{% macro postform(action, label, cls='btn') %}
+<form method="post" action="{{ action }}" class="inline-form">
+  <input type="hidden" name="_csrf" value="{{ csrf_token }}">
+  <button class="{{ cls }}" type="submit">{{ label }}</button>
+</form>
+{% endmacro %}
+
+{% macro dots(free, copies) %}
+<span class="dots" title="{{ free }} of {{ copies }} copies in">
+  {%- for _ in range(copies) %}<span class="dot{% if loop.index <= free %} on{% endif %}"></span>{% endfor -%}
+</span>
+{% endmacro %}
+
+{% macro bookline(b) %}
+<article class="book-card">
+  <p class="kicker">{{ b['subject'] }}{% if b['rarity'] != 'common' %} &middot; {{ b['rarity'] }}{% endif %}</p>
+  <h3 class="book-title"><a href="{{ url_for('catalog.book', book_id=b['id']) }}">{{ b['title'] }}</a></h3>
+  <p class="book-meta">{{ b['author'] }}{% if b['year'] %} &middot; {{ b['year'] }}{% endif %}</p>
+  <p class="book-avail">{{ dots(b['free'], b['copies']) }}</p>
+</article>
+{% endmacro %}
+
+{% macro pager(page, pages, prev_url, next_url) %}
+{% if pages > 1 %}
+<nav class="pager">
+  {% if prev_url %}<a href="{{ prev_url }}">&larr; Previous</a>{% else %}<span></span>{% endif %}
+  <span class="pager-count">Page {{ page }} of {{ pages }}</span>
+  {% if next_url %}<a href="{{ next_url }}">Next &rarr;</a>{% endif %}
+</nav>
+{% endif %}
+{% endmacro %}
+

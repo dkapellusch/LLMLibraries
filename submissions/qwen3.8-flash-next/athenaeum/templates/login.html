@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+
+{% block title %}Sign in — Athenaeum{% endblock %}
+
+{% block content %}
+<section class="narrow-page">
+  <h1 class="page-title">Sign in</h1>
+  <form class="stacked-form" method="post" action="{{ url_for('auth.login', next=request.args.get('next')) if request.args.get('next') else url_for('auth.login') }}">
+    <input type="hidden" name="_csrf" value="{{ csrf_token }}">
+    <label for="email">Email</label>
+    <input id="email" type="email" name="email" required autofocus>
+    <label for="password">Password</label>
+    <input id="password" type="password" name="password" required>
+    <button class="btn" type="submit">Sign in</button>
+  </form>
+  <p class="form-alt">Not enrolled? <a href="{{ url_for('auth.register') }}">Register for membership</a>.</p>
+</section>
+{% endblock %}

@@ -1,0 +1,16 @@
+{
+  "name": "athenaeum",
+  "version": "1.0.0",
+  "description": "A private library for rare books — catalog, reservations, queueing, returns and reviews.",
+  "private": true,
+  "type": "commonjs",
+  "engines": {
+    "node": ">=22.5.0"
+  },
+  "scripts": {
+    "start": "node src/server.js",
+    "seed": "node src/seed.js",
+    "seed:force": "node src/seed.js --force",
+    "test": "node --test test/"
+  }
+}

@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}Athenaeum{% endblock %}</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+<header class="masthead">
+  <div class="shell masthead-inner">
+    <a class="wordmark" href="{{ url_for('catalog.index') }}">Athenaeum</a>
+    <nav class="mast-nav">
+      <a href="{{ url_for('catalog.catalog') }}">Catalogue</a>
+      {% if current_user %}
+        <a href="{{ url_for('catalog.account') }}">{{ current_user['name'].split()[0] }}</a>
+        <form method="post" action="{{ url_for('auth.logout') }}" class="inline-form">
+          <input type="hidden" name="_csrf" value="{{ csrf_token }}">
+          <button class="linklike" type="submit">Sign out</button>
+        </form>
+      {% else %}
+        <a href="{{ url_for('auth.login') }}">Sign in</a>
+      {% endif %}
+    </nav>
+  </div>
+</header>
+
+<main class="shell">
+  {% with msgs = get_flashed_messages() %}
+    {% if msgs %}
+      <ul class="flashes">
+        {% for m in msgs %}<li>{{ m }}</li>{% endfor %}
+      </ul>
+    {% endif %}
+  {% endwith %}
+  {% block content %}{% endblock %}
+</main>
+
+<footer class="colophon">
+  <div class="shell colophon-grid">
+    <div>
+      <p class="kicker">The Athenaeum</p>
+      <p class="colophon-note">A private library of rare books.<br>Members borrow from any reading room.</p>
+    </div>
+    {% for loc in locations %}
+    <div>
+      <p class="kicker">{{ loc['name'] }}</p>
+      <p class="colophon-note">{{ loc['address'] }}<br>{{ loc['hours'] }}</p>
+    </div>
+    {% endfor %}
+  </div>
+</footer>
+</body>
+</html>

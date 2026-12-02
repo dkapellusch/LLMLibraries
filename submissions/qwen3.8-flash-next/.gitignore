@@ -1,0 +1,6 @@
+.venv/
+__pycache__/
+*.pyc
+library.db
+library.secret
+.pytest_cache/
