@@ -1,66 +1,63 @@
-# Athenaeum
+# Ashdown Library
 
-A private library application for a collection of rare books: four reading
-rooms, members, a searchable catalogue of 5,200 titles (10,295 copies),
-descriptions, member notes, loans, hold queues, renewals and returns.
+A private lending library for a collection of rare books. Members browse and
+search 5,000 catalogued volumes held across five rooms, reserve copies, wait
+their turn in per-room queues, return and renew loans, and leave ratings and
+notes for one another.
 
-Stack: Flask + Jinja + SQLite via the standard library (no ORM), hand-written
-CSS. One process, one file database, no build step.
+Stack: Python 3, Flask, SQLite. No JavaScript; server-rendered templates, one
+stylesheet.
 
 ## Setup
 
-    python3 -m venv .venv
-    .venv/bin/pip install -r requirements.txt
-    .venv/bin/python seed.py        # builds library.db (deterministic)
-    .venv/bin/python run.py         # http://127.0.0.1:5000
+```
+python3 -m venv .venv
+.venv/bin/pip install -r requirements.txt
+.venv/bin/python seed.py        # rebuilds library.db from scratch (deterministic)
+.venv/bin/python app.py         # serves on http://127.0.0.1:5000
+```
 
-`seed.py` is reproducible (fixed RNG seed) and idempotent: it rebuilds
-`library.db` from scratch. Every seeded member shares the password `booklight`;
-the demo account is **demo@athenaeum.example / booklight** — it has loans,
-queued holds (some ready to collect) and returns on record.
+`library.db` ships seeded. `python seed.py` recreates it: 5 rooms, 12 members,
+5,000 titles (public-domain classics plus a generated back-stock), ~8,200
+copies, loans, queues, and reviews.
+
+Demo login: `eleanor@ashdown.example` / `bookshelf` — she has an overdue loan,
+a live queue place, and returned history. New members can register at `/join`.
 
 ## Tests
 
-    .venv/bin/python -m pytest -q
+```
+.venv/bin/python -m pytest tests/ -q
+```
 
-Domain rules (queue order, return-assignment, renewal limits) are tested
-against a bare SQLite connection in `tests/test_circ.py`; pages, CSRF, and the
-full borrow → return → requeue → collect loop in `tests/test_app.py`.
+16 tests cover registration and login, catalog search/filter/pagination,
+instant loans, queueing and positions, hand-off on return, renewal limits and
+blocks, the four-title member cap, one-review-per-member, reservation
+withdrawal.
 
-## Circulation policy
+## How lending works
 
-- A member may hold out at most **3 titles**; queue for at most **5**.
-- Loans last **28 days**, renewable **twice** (+28 days each), never when
-  overdue or when another member is queued for the title.
-- Returning a copy immediately sets it aside for the earliest waiting member
-  (oldest hold first) and leaves them a notice; a member whose copy is held
-  collects it with one click. Leaving a queue re-assigns freed copies.
-- Borrowing a queued title releases the member's own reservation.
+- Every copy lives in exactly one room; a title may be held in several.
+- Reserving an on-shelf copy borrows it immediately (28 days).
+- Otherwise the member joins that room's queue, first-come, by position.
+- Returning hands the copy to the oldest waiting member at that room, if any;
+  otherwise it is shelved.
+- Loans renew twice; a renewal is refused while anyone waits for the title at
+  that room. Members may hold at most four volumes at a time.
 
 ## Layout
 
-    athenaeum/
-      __init__.py   app factory, CSRF, session hardening
-      db.py         sqlite connection helpers
-      schema.sql    all tables, indexes, partial unique index enforcing
-                    one active hold per member per title
-      auth.py       register / login / logout (werkzeug password hashing)
-      circ.py       circulation rules; every mutation in a BEGIN IMMEDIATE
-                    transaction so check-then-write races stay consistent
-      catalog.py    pages and endpoints: search, browse, book detail,
-                    reviews, account
-      templates/    base, index, catalog, book, account, login, register
-      static/style.css
-    seed.py         deterministic data generator
-    run.py          dev server entry point
+```
+app.py            schema, lending rules, all routes
+seed.py           deterministic seed data
+templates/        base, home, catalogue, book, my-library, login, join
+static/style.css  the entire visual language
+tests/test_app.py the suite
+```
 
-## Notes
+## Design notes
 
-- Search is `LIKE` over title/author with filters for reading room, subject
-  and live availability, four sort orders, 24 results a page (~5 ms over the
-  full catalogue in SQLite).
-- Sessions are signed cookies (`HttpOnly`, `SameSite=Lax`); the secret is
-  generated once and kept beside the database (`library.secret`).
-- Every mutating form carries a CSRF token verified before dispatch.
-- XSS-safe by default escaping; only the catalogue's own description HTML is
-  rendered unescaped, and it is generated by `seed.py`, never by users.
+Warm paper palette (`#f4efe6` on ink), a single oxblood accent, Palatino-class
+serif throughout, hairline rules instead of cards, small-caps section labels,
+generous measure and spacing. Nothing decorative: the catalogue rows, room
+tables, and queues carry the whole page.

@@ -1,0 +1,74 @@
+{% extends "base.html" %}
+{% block title %}My library — {{ library_name }}{% endblock %}
+{% block content %}
+<section class="page-head">
+  <h1>My library</h1>
+</section>
+
+<section>
+  <h2 class="eyebrow">Current loans</h2>
+  {% if not loans %}
+    <p class="quiet">Nothing on your shelf at present. <a href="{{ url_for('catalog') }}">Browse the catalogue</a>.</p>
+  {% else %}
+    <ul class="loanlist">
+      {% for lo in loans %}
+      <li class="{{ 'overdue' if lo.due < today }}">
+        <div>
+          <a class="title" href="{{ url_for('book', book_id=lo.book_id) }}">{{ lo.title }}</a>
+          <p class="meta">{{ lo.author }} · {{ lo.year }} — {{ lo.location }}</p>
+          <p class="meta due">Borrowed {{ lo.since | date }} · due <strong>{{ lo.due | date }}</strong>
+            {%- if lo.due < today %} · overdue{% endif %}
+            {%- if lo.renewals %} · renewed {{ lo.renewals }}{% endif %}</p>
+        </div>
+        <div class="loan-actions">
+          <form method="post" action="{{ url_for('renew', loan_id=lo.id) }}">
+            <button type="submit">Renew</button>
+          </form>
+          <form method="post" action="{{ url_for('return_book', loan_id=lo.id) }}">
+            <button class="ghost" type="submit">Return</button>
+          </form>
+        </div>
+      </li>
+      {% endfor %}
+    </ul>
+  {% endif %}
+</section>
+
+<section>
+  <h2 class="eyebrow">In the queues</h2>
+  {% if not queue %}
+    <p class="quiet">You are not waiting on anything.</p>
+  {% else %}
+    <ul class="loanlist">
+      {% for r in queue %}
+      <li>
+        <div>
+          <a class="title" href="{{ url_for('book', book_id=r.book_id) }}">{{ r.title }}</a>
+          <p class="meta">{{ r.author }} — {{ r.location }}</p>
+          <p class="meta due">Position {{ r.position }} in the queue</p>
+        </div>
+        <div class="loan-actions">
+          <form method="post" action="{{ url_for('cancel_reservation', res_id=r.id) }}">
+            <button class="ghost" type="submit">Withdraw</button>
+          </form>
+        </div>
+      </li>
+      {% endfor %}
+    </ul>
+  {% endif %}
+</section>
+
+{% if history %}
+<section>
+  <h2 class="eyebrow">Recently returned</h2>
+  <ul class="booklist">
+    {% for h in history %}
+    <li>
+      <a class="title" href="{{ url_for('book', book_id=h.book_id) }}">{{ h.title }}</a>
+      <p class="meta">{{ h.author }} · returned {{ h.returned_at[:10] | date }}</p>
+    </li>
+    {% endfor %}
+  </ul>
+</section>
+{% endif %}
+{% endblock %}

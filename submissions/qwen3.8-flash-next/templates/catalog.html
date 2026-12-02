@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% block title %}Catalogue — {{ library_name }}{% endblock %}
+{% block content %}
+<section class="page-head">
+  <h1>Catalogue</h1>
+  <p class="tally">{{ '{:,}'.format(total) }} entries{% if term %} matching “{{ term }}”{% endif %}</p>
+  <form class="search" action="{{ url_for('catalog') }}" method="get">
+    {% if subject %}<input type="hidden" name="subject" value="{{ subject }}">{% endif %}
+    <input type="search" name="q" value="{{ term }}" placeholder="Search titles and authors…" aria-label="Search the catalogue">
+    <button type="submit">Search</button>
+  </form>
+</section>
+
+<ul class="chips">
+  <li><a class="{{ 'on' if not subject }}" href="{{ url_for('catalog', q=term or none) }}">All subjects</a></li>
+  {% for s in subjects %}
+    <li><a class="{{ 'on' if s.subject == subject }}"
+           href="{{ url_for('catalog', subject=s.subject, q=term or none) }}">{{ s.subject }}</a></li>
+  {% endfor %}
+</ul>
+
+<ul class="booklist booklist--catalog">
+  {% for b in books %}
+  <li>
+    <div>
+      <a class="title" href="{{ url_for('book', book_id=b.id) }}">{{ b.title }}</a>
+      <p class="meta">{{ b.author }} · {{ b.year }} · {{ b.subject }}</p>
+    </div>
+    <p class="avail {{ 'gone' if b.avail == 0 }}">
+      {%- if b.avail == 0 %}All {{ b.ncopies }} out{% else %}{{ b.avail }} of {{ b.ncopies }} on shelf{% endif -%}
+      {%- if b.rating %} · <span class="rating">★ {{ b.rating }}</span>{% endif %}
+    </p>
+  </li>
+  {% endfor %}
+</ul>
+
+{% if pages > 1 %}
+<nav class="pager">
+  {% if page > 1 %}<a href="{{ url_for('catalog', page=page-1, q=term or none, subject=subject or none) }}">‹ Previous</a>{% endif %}
+  <span>{{ page }} of {{ pages }}</span>
+  {% if page < pages %}<a href="{{ url_for('catalog', page=page+1, q=term or none, subject=subject or none) }}">Next ›</a>{% endif %}
+</nav>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}{{ library_name }}{% endblock %}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+<header class="masthead">
+  <a class="brand" href="{{ url_for('home') }}">{{ library_name }}</a>
+  <nav class="mastnav">
+    <a href="{{ url_for('catalog') }}">Browse</a>
+    {% if member %}
+      <a href="{{ url_for('me') }}">My library</a>
+      <form method="post" action="{{ url_for('logout') }}" class="inline">
+        <button class="link" type="submit">Sign out</button>
+      </form>
+    {% else %}
+      <a href="{{ url_for('login') }}">Sign in</a>
+      <a class="join" href="{{ url_for('join') }}">Join</a>
+    {% endif %}
+  </nav>
+</header>
+{% with msgs = get_flashed_messages(with_categories=true) %}
+  {% if msgs %}
+    <ul class="flashes">
+      {% for cat, msg in msgs %}<li class="{{ cat }}">{{ msg }}</li>{% endfor %}
+    </ul>
+  {% endif %}
+{% endwith %}
+<main>
+{% block content %}{% endblock %}
+</main>
+<footer>
+  <p>A private lending library. Open to members; visits by appointment.</p>
+</footer>
+</body>
+</html>

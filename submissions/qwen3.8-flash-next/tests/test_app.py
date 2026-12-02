@@ -1,211 +1,294 @@
-from conftest import csrf_token, register
+import datetime as dt
+
+import pytest
+
+from app import SCHEMA, create_app, generate_password_hash, get_db
 
 
-def flask_book(app, title, copies=1, subject="Philosophy", available=True):
+@pytest.fixture()
+def app(tmp_path):
+    app = create_app(db_path=str(tmp_path / "test.db"), secret="test")
     with app.app_context():
-        from athenaeum.db import get_db
+        db = get_db()
+        db.executescript(SCHEMA)
+        db.executemany("INSERT INTO locations (id, name, address, hours) VALUES (?,?,?,?)",
+                       [(1, "Long Room", "addr 1", "9-5"), (2, "Cellar", "addr 2", "1-6")])
+        for i, name in enumerate(["Ann Adder", "Ben Boxer", "Cy Cat", "De Doe", "Ed Ewe", "Fi Fox"]):
+            db.execute("INSERT INTO members (id, email, name, password_hash, joined_at) VALUES (?,?,?,?,?)",
+                       (i + 1, f"{name.split()[0].lower()}@x.example", name,
+                        generate_password_hash("password"), "2024-01-01T00:00:00"))
+        db.commit()
+    return app
 
-        cur = get_db().execute(
-            "INSERT INTO books (title, author, year, subject, rarity, location_id,"
-            " shelfmark, description) VALUES (?,?,?,?,?,?,?,?)",
-            (title, "An Author", 1600, subject, "rare", 1, "B 1.a.1",
-             "<p>A description.</p>"),
-        )
-        book_id = cur.lastrowid
-        for _ in range(copies):
-            status = "available" if available else "checked_out"
-            get_db().execute(
-                "INSERT INTO copies (book_id, status) VALUES (?, ?)",
-                (book_id, status),
-            )
+
+@pytest.fixture()
+def client(app):
+    return app.test_client()
+
+
+def add_book(db, title, author="A. Uthor", year=1650, subject="History"):
+    return db.execute("INSERT INTO books (title, author, year, subject, description) VALUES (?,?,?,?,?)",
+                      (title, author, year, subject, "desc")).lastrowid
+
+
+def add_copy(db, book_id, location_id):
+    return db.execute("INSERT INTO copies (book_id, location_id, barcode) VALUES (?,?,?)",
+                      (book_id, location_id, f"C-{book_id}-{location_id}-{db.execute('SELECT COUNT(*) FROM copies').fetchone()[0]}")).lastrowid
+
+
+def db_insert_loan(db, copy_id, book_id, member_id, location_id, due, renewals=0):
+    db.execute("INSERT INTO loans (copy_id, book_id, member_id, location_id, since, due, renewals) VALUES (?,?,?,?,?,?,?)",
+               (copy_id, book_id, member_id, location_id, "2026-01-01", due, renewals))
+    db.execute("UPDATE copies SET state='on_loan' WHERE id=?", (copy_id,))
+    return db.execute("SELECT last_insert_rowid()").fetchone()[0]
+
+
+def login(client, email="ann@x.example"):
+    return client.post("/login", data={"email": email, "password": "password"},
+                       follow_redirects=True)
+
+
+def uid(app, email):
+    with app.app_context():
+        return get_db().execute("SELECT id FROM members WHERE email=?", (email,)).fetchone()["id"]
+
+
+# ---------------------------------------------------------------- auth
+
+def test_register_sign_in_out(client):
+    r = client.post("/join", data={"name": "Zoe New", "email": "zoe@x.example",
+                                   "password": "longenough"}, follow_redirects=True)
+    assert r.status_code == 200 and b"My library" in r.data
+    r = client.post("/logout", follow_redirects=True)
+    assert r.status_code == 200
+    client.post("/login", data={"email": "zoe@x.example", "password": "wrong"}, follow_redirects=True)
+    r = client.post("/login", data={"email": "zoe@x.example", "password": "longenough"},
+                    follow_redirects=True)
+    assert b"My library" in r.data
+
+
+def test_register_rejects_bad_input(client):
+    r = client.post("/join", data={"name": "X", "email": "nope", "password": "short"},
+                    follow_redirects=True)
+    assert r.status_code == 200
+    r = client.post("/join", data={"name": "Fine Name", "email": "ann@x.example",
+                                   "password": "longenough"}, follow_redirects=True)
+    assert b"already registered" in r.data
+
+
+def test_me_requires_login(client):
+    r = client.get("/me")
+    assert r.status_code == 302 and "/login" in r.headers["Location"]
+
+
+# ------------------------------------------------------------- catalog
+
+def test_catalog_search_subject_and_pages(client, app):
+    with app.app_context():
+        db = get_db()
+        for i in range(30):
+            add_book(db, f"Maritime Ledger {i}", subject="Cartography & Travel")
+        add_book(db, "Comets Over Cairo", author="W. comet", subject="Divinity")
+        db.commit()
+    r = client.get("/catalog?q=Comets").data.decode()
+    assert "Comets Over Cairo" in r and "Maritime Ledger 1" not in r
+    assert "Comets Over Cairo" in client.get("/catalog?q=w. comet").data.decode()
+    body = client.get("/catalog?subject=Cartography%20%26%20Travel").data.decode()
+    assert "Maritime Ledger 29" in body and "Comets" not in body
+    body = client.get("/catalog?page=2").data.decode()
+    assert "of 2" in body
+
+
+# ---------------------------------------------------------- lending
+
+def test_reserve_available_copy_is_an_instant_loan(client, app):
+    with app.app_context():
+        book_id = add_book(get_db(), "Available Works", subject="History")
+        add_copy(get_db(), book_id, 1)
         get_db().commit()
-    return book_id
+    login(client)
+    r = client.post(f"/book/{book_id}/reserve", data={"location_id": 1}, follow_redirects=True)
+    assert b"Collected from Long Room" in r.data
+    with app.app_context():
+        loan = get_db().execute("SELECT * FROM loans").fetchone()
+        assert loan["member_id"] == uid(app, "ann@x.example")
+        assert get_db().execute("SELECT state FROM copies").fetchone()[0] == "on_loan"
+        assert get_db().execute("SELECT COUNT(*) FROM reservations").fetchone()[0] == 0
 
 
-def test_home_renders(client):
-    body = client.get("/").data.decode()
-    assert "Athenaeum" in body and "Rare books" in body
+def test_reserve_when_all_out_joins_queue_in_order(client, app):
+    with app.app_context():
+        db = get_db()
+        book_id = add_book(db, "All Out Atlas", subject="Cartography & Travel")
+        copy = add_copy(db, book_id, 1)
+        db_insert_loan(db, copy, book_id, 6, 1, "2026-06-01")
+        db.commit()
+    login(client, "ann@x.example")
+    r = client.post(f"/book/{book_id}/reserve", data={"location_id": 1}, follow_redirects=True)
+    assert b"queue at Long Room" in r.data and b"position 1" in r.data
+    login(client, "ben@x.example")
+    r = client.post(f"/book/{book_id}/reserve", data={"location_id": 1}, follow_redirects=True)
+    assert b"position 2" in r.data
+    with app.app_context():
+        assert get_db().execute(
+            "SELECT COUNT(*) FROM reservations WHERE status='queued'").fetchone()[0] == 2
 
 
-def test_account_requires_login(client):
-    resp = client.get("/account")
-    assert resp.status_code == 302
-    assert "/login" in resp.headers["Location"]
+def test_queue_position_advances_after_handoff(client, app):
+    with app.app_context():
+        db = get_db()
+        book_id = add_book(db, "Queue Order")
+        copy = add_copy(db, book_id, 1)
+        loan_id = db_insert_loan(db, copy, book_id, 1, 1, "2099-01-01")
+        db.commit()
+    login(client, "ben@x.example")
+    client.post(f"/book/{book_id}/reserve", data={"location_id": 1})
+    login(client, "cy@x.example")
+    client.post(f"/book/{book_id}/reserve", data={"location_id": 1})
+    r = client.get(f"/book/{book_id}").data.decode()
+    assert "position 2" in r.lower()
+    login(client, "ann@x.example")
+    client.post(f"/loan/{loan_id}/return", follow_redirects=True)
+    login(client, "cy@x.example")
+    r = client.get(f"/book/{book_id}").data.decode()
+    assert "position 1" in r.lower()
 
 
-def test_register_login_logout(client):
-    body = register(client, "Rowland Bright", "row@x.example").data.decode()
-    assert "Welcome to the Athenaeum" in body
-
-    body = client.get("/account").data.decode()
-    assert "Rowland Bright" in body and "Nothing out at the moment" in body
-
-    token = csrf_token(client, "/account")
-    logout = client.post("/logout", data={"_csrf": token}, follow_redirects=True)
-    assert "Signed out" in logout.data.decode()
-    assert client.get("/account").status_code == 302
-
-    token = csrf_token(client)
-    resp = client.post(
-        "/login",
-        data={"email": "row@x.example", "password": "password1", "_csrf": token},
-        follow_redirects=True,
-    )
-    assert "Rowland" in resp.data.decode()  # name appears in masthead nav
-
-    token = csrf_token(client)
-    resp = client.post(
-        "/login",
-        data={"email": "row@x.example", "password": "wrong-password", "_csrf": token},
-    )
-    assert "No member with that email and password." in resp.data.decode()
+def test_reserve_twice_at_same_location_is_rejected(client, app):
+    with app.app_context():
+        db = get_db()
+        book_id = add_book(db, "Queue Twice")
+        copy = add_copy(db, book_id, 1)
+        db_insert_loan(db, copy, book_id, 6, 1, "2026-06-01")
+        db.commit()
+    login(client)
+    client.post(f"/book/{book_id}/reserve", data={"location_id": 1}, follow_redirects=True)
+    r = client.post(f"/book/{book_id}/reserve", data={"location_id": 1}, follow_redirects=True)
+    assert b"already in the queue" in r.data
 
 
-def test_register_rejects_weak_or_duplicate(client):
-    resp = register(client, "No Password", "no@x.example", password="short")
-    assert "at least 8 characters" in resp.data.decode()
-    register(client, "First Person", "dup@x.example")
-    resp = register(client, "Second Person", "dup@x.example")
-    assert "already enrolled" in resp.data.decode()
+def test_return_hands_copy_to_next_in_queue(client, app):
+    with app.app_context():
+        db = get_db()
+        book_id = add_book(db, "Hand Me Down")
+        copy = add_copy(db, book_id, 1)
+        loan_id = db_insert_loan(db, copy, book_id, 1, 1, "2099-01-01")
+        db.commit()
+    login(client, "ben@x.example")
+    client.post(f"/book/{book_id}/reserve", data={"location_id": 1})  # ben queued behind ann
+    login(client, "cy@x.example")
+    client.post(f"/book/{book_id}/reserve", data={"location_id": 1})  # cy queued second
+    login(client, "ann@x.example")
+    r = client.post(f"/loan/{loan_id}/return", follow_redirects=True)
+    assert b"held for" in r.data
+    with app.app_context():
+        db = get_db()
+        loans = db.execute("SELECT * FROM loans WHERE returned_at IS NULL ORDER BY id").fetchall()
+        assert [l["member_id"] for l in loans] == [2]  # ben now holds the copy
+        assert db.execute("SELECT state FROM copies").fetchone()[0] == "on_loan"
+        assert db.execute("SELECT COUNT(*) FROM reservations WHERE status='queued'").fetchone()[0] == 1
 
 
-def test_post_without_csrf_token_rejected(client):
-    resp = client.post("/login", data={"email": "x@x.example", "password": "whatever"})
-    assert resp.status_code == 400
+def test_return_with_empty_queue_shelves_copy(client, app):
+    with app.app_context():
+        db = get_db()
+        book_id = add_book(db, "Quiet Title")
+        copy = add_copy(db, book_id, 2)
+        loan_id = db_insert_loan(db, copy, book_id, 1, 2, "2099-01-01")
+        db.commit()
+    login(client)
+    r = client.post(f"/loan/{loan_id}/return", follow_redirects=True)
+    assert b"Returned. Thank you." in r.data
+    with app.app_context():
+        assert get_db().execute("SELECT state FROM copies").fetchone()[0] == "available"
 
 
-def test_catalog_search_and_filters(client, app):
-    flask_book(app, "Comets of Thule", subject="Astronomy")
-    flask_book(app, "Salt of Numidia", subject="Chemistry of Brine", available=False)
-    flask_book(app, "The Salt Road", subject="Cartography")
-
-    body = client.get("/catalog?q=comet").data.decode()
-    assert "Comets of Thule" in body and "The Salt Road" not in body
-    assert "1 title" in body
-
-    body = client.get("/catalog?q=salt").data.decode()
-    assert "Salt of Numidia" in body and "The Salt Road" in body
-
-    body = client.get("/catalog?subject=Cartography").data.decode()
-    assert "The Salt Road" in body and "Comets of Thule" not in body
-
-    body = client.get("/catalog?avail=1").data.decode()
-    assert "Comets of Thule" in body and "Salt of Numidia" not in body
-
-
-def test_catalog_sort_and_pagination(client, app):
-    titles = [f"Volume {i:02d}" for i in range(1, 31)]
-    for t in titles:
-        flask_book(app, t)
-    body = client.get("/catalog?subject=Philosophy&sort=title&page=2").data.decode()
-    assert "Volume 25" in body and "Volume 01" not in body
-    assert "Page 2 of 2" in body
-    # sorting keeps the active filter
-    assert 'name="subject" value="Philosophy"' in body
+def test_renew_extends_and_respects_limits(client, app):
+    with app.app_context():
+        db = get_db()
+        book_id = add_book(db, "Renewal Study")
+        copy = add_copy(db, book_id, 1)
+        first_due = (dt.date.today() + dt.timedelta(days=7)).isoformat()
+        loan_id = db_insert_loan(db, copy, book_id, 1, 1, first_due, renewals=0)
+        db.commit()
+    login(client)
+    r = client.post(f"/loan/{loan_id}/renew", follow_redirects=True)
+    assert b"Renewed" in r.data
+    with app.app_context():
+        loan = get_db().execute("SELECT * FROM loans").fetchone()
+        assert loan["due"] > first_due and loan["renewals"] == 1
+    # second renewal ok, third blocked
+    r = client.post(f"/loan/{loan_id}/renew", follow_redirects=True)
+    assert b"Renewed" in r.data
+    r = client.post(f"/loan/{loan_id}/renew", follow_redirects=True)
+    assert b"renewal limit" in r.data
 
 
-def test_book_page_queue_actions(client, app):
-    book_id = flask_book(app, "The Obscure Inheritance", available=False)
-    register(client, "Waiter Person", "wait@x.example")
-
-    body = client.get(f"/book/{book_id}").data.decode()
-    assert "Join the queue" in body
-
-    token = csrf_token(client, f"/book/{book_id}")
-    resp = client.post(f"/book/{book_id}/hold", data={"_csrf": token},
-                       follow_redirects=True)
-    assert "#1 in the queue" in resp.data.decode()
-    assert "#1" in client.get(f"/book/{book_id}").data.decode()
-
-    token = csrf_token(client, f"/book/{book_id}")
-    resp = client.post(f"/book/{book_id}/unhold", data={"_csrf": token},
-                       follow_redirects=True)
-    assert "Reservation released." in resp.data.decode()
+def test_renew_blocked_when_someone_waits(client, app):
+    with app.app_context():
+        db = get_db()
+        book_id = add_book(db, "Waiting Blocks Renewal")
+        copy = add_copy(db, book_id, 1)
+        due = (dt.date.today() + dt.timedelta(days=7)).isoformat()
+        loan_id = db_insert_loan(db, copy, book_id, 1, 1, due)
+        db.execute("INSERT INTO reservations (book_id, member_id, location_id, joined_at) VALUES (?,?,?,?)",
+                   (book_id, 2, 1, "2026-01-01T00:00:00"))
+        db.commit()
+    login(client)
+    r = client.post(f"/loan/{loan_id}/renew", follow_redirects=True)
+    assert b"waiting for this title" in r.data
 
 
-def test_review_flow(client, app):
-    book_id = flask_book(app, "Roads and Mirrors")
-    register(client, "Reviewer Person", "rev@x.example")
-    url = f"/book/{book_id}"
-
-    token = csrf_token(client, url)
-    resp = client.post(
-        f"{url}/review",
-        data={"_csrf": token, "rating": "4", "body": "Luminous throughout; read the plates first."},
-        follow_redirects=True,
-    )
-    assert "Review recorded" in resp.data.decode()
-    assert "Luminous throughout" in resp.data.decode()
-
-    token = csrf_token(client, url)
-    resp = client.post(
-        f"{url}/review",
-        data={"_csrf": token, "rating": "3", "body": "A second note, contradicting the first."},
-        follow_redirects=True,
-    )
-    assert "already reviewed" in resp.data.decode()
-
-    token = csrf_token(client, url)
-    resp = client.post(
-        f"{url}/review",
-        data={"_csrf": token, "rating": "9", "body": "Rating beyond the scale entirely."},
-        follow_redirects=True,
-    )
-    assert "Choose a rating" in resp.data.decode()
+def test_member_loan_cap(client, app):
+    with app.app_context():
+        db = get_db()
+        for i in range(4):
+            b = add_book(db, f"Cap Volume {i}")
+            c = add_copy(db, b, 1)
+            db_insert_loan(db, c, b, 1, 1, "2099-01-01")
+        fresh = add_book(db, "Cap Exempt")
+        add_copy(db, fresh, 2)
+        db.commit()
+    login(client)
+    r = client.post(f"/book/{fresh}/reserve", data={"location_id": 2}, follow_redirects=True)
+    assert b"at most 4" in r.data
 
 
-def test_loan_renew_and_return_via_account_page(client, app):
-    book_id = flask_book(app, "Meridians of Cambria")
-    register(client, "Lender Person", "lend@x.example")
-    token = csrf_token(client, f"/book/{book_id}")
-    client.post(f"/book/{book_id}/claim", data={"_csrf": token},
-                follow_redirects=True)
+# ------------------------------------------------------------- reviews
 
-    body = client.get("/account").data.decode()
-    assert "Meridians of Cambria" in body
-    loan_id = 1  # the first loan ever made in this test database
-
-    token = csrf_token(client, "/account")
-    resp = client.post(f"/loan/{loan_id}/renew", data={"_csrf": token},
-                       follow_redirects=True)
-    assert "Renewed." in resp.data.decode()
-
-    token = csrf_token(client, "/account")
-    resp = client.post(f"/loan/{loan_id}/return", data={"_csrf": token},
-                       follow_redirects=True)
-    assert "Returned, thank you." in resp.data.decode()
-    assert "Nothing out at the moment" in client.get("/account").data.decode()
+def test_review_created_once_with_valid_rating(client, app):
+    with app.app_context():
+        book_id = add_book(get_db(), "Reviewed Work")
+        get_db().commit()
+    login(client)
+    r = client.post(f"/book/{book_id}/review", data={"rating": "5", "body": "Superb plates."},
+                    follow_redirects=True)
+    assert b"Superb plates." in r.data
+    r = client.post(f"/book/{book_id}/review", data={"rating": "4", "body": "again"},
+                    follow_redirects=True)
+    assert b"already reviewed" in r.data
+    login(client, "ben@x.example")
+    r = client.post(f"/book/{book_id}/review", data={"rating": "9", "body": "oops"},
+                    follow_redirects=True)
+    assert b"rating between 1 and 5" in r.data
 
 
-def test_return_then_requeue_marks_hold_ready(client, app):
-    book_id = flask_book(app, "The Travelling Mazes", copies=1)
-    register(client, "Holder Person", "hold@x.example")
-
-    # borrow the copy, give it back, queue up again: the returned copy
-    # is set aside at once, so the account must show it as Ready
-    token = csrf_token(client, f"/book/{book_id}")
-    client.post(f"/book/{book_id}/claim", data={"_csrf": token},
-                follow_redirects=True)
-    token = csrf_token(client, "/account")
-    client.post("/loan/1/return", data={"_csrf": token}, follow_redirects=True)
-
-    token = csrf_token(client, f"/book/{book_id}")
-    resp = client.post(f"/book/{book_id}/hold", data={"_csrf": token},
-                       follow_redirects=True)
-    assert "#1 in the queue" in resp.data.decode()
-
-    body = client.get("/account").data.decode()
-    assert "Ready" in body
-
-    token = csrf_token(client, f"/book/{book_id}")
-    resp = client.post(f"/book/{book_id}/claim", data={"_csrf": token},
-                       follow_redirects=True)
-    assert "Taken out" in resp.data.decode()
-    body = client.get(f"/book/{book_id}").data.decode()
-    assert "Due back" in body
+def test_cancel_reservation(client, app):
+    with app.app_context():
+        db = get_db()
+        book_id = add_book(db, "Withdrawal Slip")
+        copy = add_copy(db, book_id, 1)
+        db_insert_loan(db, copy, book_id, 6, 1, "2026-06-01")
+        db.commit()
+    login(client)
+    client.post(f"/book/{book_id}/reserve", data={"location_id": 1})
+    with app.app_context():
+        res_id = get_db().execute("SELECT id FROM reservations").fetchone()[0]
+    r = client.post(f"/reservation/{res_id}/cancel", follow_redirects=True)
+    assert b"withdrawn" in r.data
+    with app.app_context():
+        assert get_db().execute("SELECT status FROM reservations").fetchone()[0] == "cancelled"
 
 
-def test_404_for_unknown_book(client):
-    resp = client.get("/book/999999")
-    assert resp.status_code == 404
-    assert "Nothing on this shelf." in resp.data.decode()
+def test_unknown_book_404(client):
+    assert client.get("/book/424242").status_code == 404

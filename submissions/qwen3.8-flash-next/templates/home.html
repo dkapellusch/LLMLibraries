@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="intro">
+  <h1>Five thousand volumes, five rooms, one catalogue.</h1>
+  <p class="lede">The Ashdown is a private lending library of rare books. Members may borrow
+     from any room; the queues are short and the renewals generous, up to a point.</p>
+  <form class="search search--wide" action="{{ url_for('catalog') }}" method="get">
+    <input type="search" name="q" placeholder="Search titles and authors…" aria-label="Search the catalogue">
+    <button type="submit">Search</button>
+  </form>
+</section>
+
+<section>
+  <h2 class="eyebrow">Shelf-heads</h2>
+  <ul class="subjects">
+    {% for s in subjects %}
+      <li><a href="{{ url_for('catalog', subject=s.subject) }}">{{ s.subject }}<span class="count">{{ s.n }}</span></a></li>
+    {% endfor %}
+  </ul>
+</section>
+
+{% if featured %}
+<section>
+  <h2 class="eyebrow">From the long room — before 1650</h2>
+  <ul class="booklist">
+    {% for b in featured %}
+    <li>
+      <a class="title" href="{{ url_for('book', book_id=b.id) }}">{{ b.title }}</a>
+      <p class="meta">{{ b.author }} · {{ b.year }} · {{ b.subject }}</p>
+    </li>
+    {% endfor %}
+  </ul>
+</section>
+{% endif %}
+
+<section>
+  <h2 class="eyebrow">Rooms</h2>
+  <table class="rooms">
+    <tbody>
+    {% for l in locations %}
+      <tr>
+        <th>{{ l.name }}</th>
+        <td>{{ l.address }}</td>
+        <td>{{ l.hours }}</td>
+        <td class="count-cell">{{ l.n }} volumes</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</section>
+{% endblock %}

@@ -1,0 +1,83 @@
+{% extends "base.html" %}
+{% block title %}{{ book.title }} — {{ library_name }}{% endblock %}
+{% block content %}
+<article class="book">
+  <header>
+    <h1>{{ book.title }}</h1>
+    <p class="meta">{{ book.author }} · {{ book.year }} · {{ book.subject }}</p>
+  </header>
+
+  <p class="description">{{ book.description }}</p>
+
+  <section>
+    <h2 class="eyebrow">Where it lives</h2>
+    <table class="holdings">
+      <thead><tr><th>Room</th><th>Copies</th><th>On shelf</th><th>Waiting</th></tr></thead>
+      <tbody>
+      {% for h in holdings %}
+        <tr>
+          <th>{{ h.name }}<span class="address">{{ h.address }}</span></th>
+          <td>{{ h.n_copies }}</td>
+          <td class="{{ 'gone' if h.avail == 0 }}">{{ h.avail }}</td>
+          <td>{{ h.queue_n or '' }}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+
+    {% if mine and mine.loan %}
+      <p class="status-note">On your shelf since {{ mine.loan.since | date }} — due
+        {{ mine.loan.due | date }}{% if mine.loan.due < today_iso %} (overdue){% endif %}.</p>
+    {% elif member %}
+      <form class="reserve" method="post" action="{{ url_for('reserve', book_id=book.id) }}">
+        {% if mine and mine.reservation %}
+          <p class="status-note">You are in the queue at the holding below — position {{ mine.position }}.</p>
+        {% endif %}
+        <label for="location_id">Request a copy at</label>
+        <select name="location_id" id="location_id">
+          {% for h in holdings %}
+            <option value="{{ h.id }}">{{ h.name }}{% if h.avail %} — {{ h.avail }} on shelf{% else %} — in queue{% endif %}</option>
+          {% endfor %}
+        </select>
+        <button type="submit">Reserve</button>
+      </form>
+    {% else %}
+      <p class="status-note"><a href="{{ url_for('login') }}">Sign in</a> or <a href="{{ url_for('join') }}">join the library</a> to reserve this title.</p>
+    {% endif %}
+  </section>
+
+  <section>
+    <h2 class="eyebrow">Members' notes
+      {%- if n_reviews %} <span class="count">{{ avg_rating }} average · {{ n_reviews }}</span>{% endif %}
+    </h2>
+    {% if not reviews %}
+      <p class="quiet">No notes yet on this title.</p>
+    {% else %}
+      <ul class="reviews">
+        {% for r in reviews %}
+        <li>
+          <p class="review-head"><span class="stars" aria-label="{{ r.rating }} of 5">
+            {% for i in range(r.rating) %}★{% endfor %}{% for i in range(5 - r.rating) %}☆{% endfor %}</span>
+            <span class="reviewer">{{ r.member }}</span>
+            <span class="review-date">{{ r.created_at[:10] | date }}</span></p>
+          <p>{{ r.body }}</p>
+        </li>
+        {% endfor %}
+      </ul>
+    {% endif %}
+
+    {% if member and not (mine and mine.reviewed) %}
+      <form class="review-form" method="post" action="{{ url_for('review', book_id=book.id) }}">
+        <h3 class="eyebrow">Add a note</h3>
+        <label for="rating">Rating</label>
+        <select name="rating" id="rating">
+          {% for i in range(5, 0, -1) %}<option value="{{ i }}">{{ i }}</option>{% endfor %}
+        </select>
+        <label for="body">Your note</label>
+        <textarea name="body" id="body" rows="3" required></textarea>
+        <button type="submit">Publish</button>
+      </form>
+    {% endif %}
+  </section>
+</article>
+{% endblock %}
