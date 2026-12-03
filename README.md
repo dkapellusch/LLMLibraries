@@ -19,6 +19,9 @@ package install or build step required.
 The prompt is preserved in [PROMPT.md](PROMPT.md). Each submission retains its
 own README and test suite so the comparison stays reproducible.
 
+Screenshots of every submission running (home, search, book and account pages)
+are in [screenshots/](screenshots/README.md).
+
 ## Run the default demo
 
 ```sh
