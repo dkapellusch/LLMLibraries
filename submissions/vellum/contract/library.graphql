@@ -1,0 +1,262 @@
+extend schema @api(title: "Vellum Library API", version: "1.0.0")
+
+"A branch of the library. Books are shelved at exactly one branch."
+type Location @resource(create: NONE, update: NONE, delete: NONE) {
+  "Stable identifier, such as lc_ashgrove."
+  id: ID! @pattern(regex: "^lc_[a-z]{3,12}$")
+  "Branch name."
+  name: String! @filterBy @sortBy
+  "Postal address."
+  address: String!
+  "Opening hours, as shown on the branch door."
+  hours: String!
+  "Number of catalogued titles held at this branch."
+  titles: Int! @input(create: NONE, update: NONE)
+  "Time the branch was added to the catalog."
+  createTime: DateTime! @created
+  "Time the branch record last changed."
+  updateTime: DateTime! @updated
+}
+
+"A member of the library."
+type Member @resource(get: NONE, list: NONE, update: NONE, delete: NONE) {
+  "Identifier, such as mb_00001."
+  id: ID! @pattern(regex: "^mb_[0-9]{5}$")
+  "Name as it appears on reviews and loans."
+  displayName: String! @length(min: 2, max: 80)
+  "Email address used to sign in."
+  email: String! @format(as: EMAIL)
+  "Password, at least 10 characters. Never returned."
+  password: String! @length(min: 10, max: 200) @input(update: NONE)
+  "Date the member joined."
+  joinedAt: Date! @input(create: NONE, update: NONE)
+  "Time the member record was created."
+  createTime: DateTime! @created
+  "Time the member record last changed."
+  updateTime: DateTime! @updated
+  "Signs in and sets a session cookie."
+  signIn(
+    "Email address on the account."
+    email: String! @format(as: EMAIL)
+    "Password for the account."
+    password: String! @length(min: 1, max: 200)
+  ): Member! @mutation @errors(codes: [NOT_FOUND])
+  "Signs the caller out and clears the session cookie."
+  signOut: Boolean! @mutation
+  "The member making the request."
+  me: Member! @query
+}
+
+"Broad category of a title, used for shelving and browsing."
+enum Genre {
+  "Imaginative prose: novels and short stories."
+  FICTION
+  "Verse, from single poems to collected works."
+  POETRY
+  "Accounts of the past, including chronicles and antiquarian studies."
+  HISTORY
+  "Argument and reflection on knowledge, ethics, and being."
+  PHILOSOPHY
+  "Natural philosophy, mathematics, medicine, and invention."
+  SCIENCE
+  "Journals, surveys, and guides to places near and far."
+  TRAVEL
+  "Lives of individuals, including memoirs and correspondence."
+  BIOGRAPHY
+  "Plays and works written for the stage."
+  DRAMA
+}
+
+"Order in which search results are returned."
+enum BookSort {
+  "Best match for the words searched, then most recent accession."
+  RELEVANCE
+  "Title, A to Z."
+  TITLE
+  "Publication year, oldest first."
+  YEAR
+  "Most recently accessioned."
+  NEWEST
+}
+
+"A catalogued title and the copies the library holds of it."
+type Book @resource(create: NONE, update: NONE, delete: NONE) {
+  "Identifier, such as bk_000123."
+  id: ID! @pattern(regex: "^bk_[0-9]{6}$")
+  "Title as printed on the title page."
+  title: String! @filterBy @sortBy
+  "Author, editor, or corporate body credited on the title page."
+  author: String! @filterBy @sortBy
+  "Year of publication."
+  year: Int! @filterBy @sortBy
+  "Publisher or printer, when the catalog records one."
+  publisher: String
+  "Language of the text."
+  language: String
+  "Catalog description, drawn from the holding record."
+  description: String!
+  "Shelf category."
+  genre: Genre! @filterBy
+  "Branch where the copies are shelved."
+  location: Location! @filterBy @subset(fields: "{ id name }")
+  "Shelf mark, as written on the book's label."
+  shelfMark: String!
+  "Copies held by the library."
+  copies: Int! @range(min: 1)
+  "Copies on the shelf right now, ready to be borrowed."
+  availableCopies: Int! @input(create: NONE, update: NONE)
+  "Members waiting for a copy, including those holding one ready for collection."
+  waiting: Int! @input(create: NONE, update: NONE)
+  "Mean rating across reviews, rounded to one decimal. Absent until a member reviews the title."
+  rating: Float @input(create: NONE, update: NONE)
+  "Number of reviews of this title."
+  reviewCount: Int! @input(create: NONE, update: NONE)
+  "Digitised copy in the Internet Archive, when one exists."
+  sourceUrl: String
+  "Time the title was accessioned."
+  createTime: DateTime! @created @sortBy
+  "Time the catalog record last changed."
+  updateTime: DateTime! @updated
+  "Searches titles, authors, and descriptions. An empty result is a page with no items."
+  search(
+    "Words to match. Every word must appear in the title, author, or description."
+    text: String!
+    "Restrict results to one category."
+    genre: Genre
+    "Restrict results to one branch."
+    locationId: ID
+    "Restrict results to titles with a copy on the shelf now."
+    availableOnly: Boolean
+    "Result order."
+    sort: BookSort
+    "Most titles to return. The server sets the default and the maximum."
+    limit: Int
+    "The previous page's next cursor, to get the next page."
+    cursor: String
+  ): BookPage! @query
+}
+
+"A search result: enough to choose a title without opening it."
+type BookCard {
+  "Identifier of the title."
+  id: String!
+  "Title as printed."
+  title: String!
+  "Author credited on the title page."
+  author: String!
+  "Year of publication."
+  year: Int!
+  "Shelf category."
+  genre: Genre!
+  "Name of the branch holding the title."
+  locationName: String!
+  "Copies held by the library."
+  copies: Int!
+  "Copies on the shelf right now."
+  availableCopies: Int!
+  "Members waiting for a copy."
+  waiting: Int!
+  "Mean rating across reviews. Absent until a member reviews the title."
+  rating: Float
+  "Number of reviews of this title."
+  reviewCount: Int!
+}
+
+"A page of search results."
+type BookPage {
+  "The titles on this page."
+  items: [BookCard!]!
+  "The cursor for the next page; absent on the last."
+  next: String
+}
+
+"Where a reservation stands."
+enum ReservationStatus {
+  "Waiting for a copy to come back."
+  QUEUED
+  "A copy is held behind the desk, waiting to be collected."
+  READY
+  "The member has the copy in hand."
+  ON_LOAN
+  "The copy came back and the loan is closed."
+  RETURNED
+  "The member gave up the reservation before collecting."
+  RELEASED
+}
+
+"A member's claim on one copy of a title: a place in the queue, a held copy, or a loan."
+type Reservation @resource(list: NONE, update: NONE, delete: NONE) {
+  "Identifier, such as rs_000042."
+  id: ID! @pattern(regex: "^rs_[0-9]{6}$")
+  "The title reserved."
+  book: Book! @input(update: NONE) @subset(fields: "{ id title author year genre shelfMark }")
+  "Where the reservation stands."
+  status: ReservationStatus! @filterBy @input(create: NONE, update: NONE)
+  "Position in the queue; absent once a copy is held or borrowed."
+  position: Int @input(create: NONE, update: NONE)
+  "Time the held copy must be collected by; absent unless the status is READY."
+  expiresAt: DateTime @input(create: NONE, update: NONE)
+  "Date the loan is due; absent unless the status is ON_LOAN."
+  dueAt: DateTime @input(create: NONE, update: NONE)
+  "Renewals used on this loan."
+  renewals: Int! @input(create: NONE, update: NONE)
+  "Time the member joined the queue for this title."
+  createTime: DateTime! @created @sortBy
+  "Time the reservation last changed."
+  updateTime: DateTime! @updated
+  "Borrows the waiting copy. Fails if no copy is held for the caller."
+  collect(
+    "The reservation to act on."
+    id: ID!
+  ): Reservation! @mutation @errors(codes: [NOT_FOUND, FAILED_PRECONDITION])
+  "Extends the loan by one loan period. Fails when the loan is overdue, fully renewed, or another member is waiting."
+  renew(
+    "The reservation to act on."
+    id: ID!
+  ): Reservation! @mutation @errors(codes: [NOT_FOUND, FAILED_PRECONDITION])
+  "Returns the borrowed copy and hands it to the next member waiting."
+  return(
+    "The reservation to act on."
+    id: ID!
+  ): Reservation! @mutation @errors(codes: [NOT_FOUND, FAILED_PRECONDITION])
+  "Gives up the caller's place in the queue or held copy."
+  cancel(
+    "The reservation to act on."
+    id: ID!
+  ): Reservation! @mutation @errors(codes: [NOT_FOUND, FAILED_PRECONDITION])
+  "The caller's reservations, newest first. Filter by status to read one kind."
+  mine(
+    "Restrict to one status."
+    status: ReservationStatus
+    "Most reservations to return. The server sets the default and the maximum."
+    limit: Int
+    "The previous page's next cursor, to get the next page."
+    cursor: String
+  ): ReservationPage! @query
+}
+
+"A page of reservations."
+type ReservationPage {
+  "The reservations on this page."
+  items: [Reservation!]!
+  "The cursor for the next page; absent on the last."
+  next: String
+}
+
+"A member's review of one title."
+type Review @resource {
+  "Identifier, such as rv_000123."
+  id: ID! @pattern(regex: "^rv_[0-9]{6}$")
+  "The title reviewed."
+  book: Book! @filterBy @input(update: NONE) @subset(fields: "{ id title author }")
+  "The member who wrote the review."
+  member: Member! @input(create: NONE, update: NONE) @subset(fields: "{ id displayName }")
+  "Rating from one to five."
+  rating: Int! @range(min: 1, max: 5) @filterBy @sortBy
+  "Review text."
+  body: String! @length(min: 20, max: 1200)
+  "Time the review was posted."
+  createTime: DateTime! @created @sortBy
+  "Time the review was last edited."
+  updateTime: DateTime! @updated
+}

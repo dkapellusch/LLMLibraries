@@ -1,0 +1,6 @@
+node_modules/
+data/library.db
+data/library.db-shm
+data/library.db-wal
+data/library.db-journal
+data/fetch-progress.json

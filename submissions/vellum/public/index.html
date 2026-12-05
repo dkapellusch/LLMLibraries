@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Vellum — a private rare-book library</title>
+  <meta name="description" content="Vellum is a private library of rare books: five branches, a catalog of five thousand titles, and a reading room that remembers what you have borrowed.">
+  <meta name="color-scheme" content="light">
+  <link rel="stylesheet" href="/styles.css">
+  <link rel="icon" href="/mark.svg" type="image/svg+xml">
+</head>
+<body>
+  <a class="skip" href="#main" hidden>Skip to content</a>
+  <header class="masthead">
+    <div class="wrap masthead__inner">
+      <a class="wordmark" href="#/">Vell<span>u</span>m</a>
+      <nav aria-label="Sections">
+        <a href="#/catalog" data-nav="catalog">Catalog</a>
+        <a href="#/branches" data-nav="branches">Branches</a>
+        <a href="#/account" data-nav="account" data-auth-only hidden>My library</a>
+        <a href="#/sign-in" data-nav="signin" data-anon-only>Sign in</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main">
+    <div class="wrap skeleton">Opening the catalog…</div>
+  </main>
+
+  <footer>
+    <div class="wrap footer">
+      <span>Vellum · a private library of rare books</span>
+      <span>Catalog records from the Internet Archive</span>
+    </div>
+  </footer>
+
+  <div id="notice" aria-live="polite"></div>
+  <script type="module" src="/app.js"></script>
+</body>
+</html>

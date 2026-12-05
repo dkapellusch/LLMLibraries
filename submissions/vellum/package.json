@@ -1,0 +1,20 @@
+{
+  "name": "vellum",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Vellum — a private library of rare books, with a Muffin Top API contract",
+  "engines": { "node": ">=22.5" },
+  "scripts": {
+    "contract": "muffin-top generate contract/library.graphql --to rest --out contract",
+    "contract:check": "muffin-top check contract/library.graphql --to rest",
+    "seed": "node scripts/seed.mjs",
+    "seed:force": "node scripts/seed.mjs --force",
+    "start": "node --no-warnings src/api.js",
+    "test": "node --no-warnings --test test/",
+    "fetch": "node scripts/fetch-catalog.mjs"
+  },
+  "devDependencies": {
+    "@muffin-top/cli": "0.1.0-next.0"
+  }
+}

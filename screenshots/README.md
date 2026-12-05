@@ -1,12 +1,14 @@
 # Screenshots
 
 Each submission running from a fresh seed, captured on 2026-12-02 with
-[capture.mjs](capture.mjs) at 1280×800 (2× pixel density, light colour scheme).
-Each row shows the home page, a search for “garden”, a book page, and the
-demo member’s own account page after signing in. Submissions are unmodified.
+[capture.mjs](capture.mjs) at 1280×800 (2× pixel density, light colour scheme);
+Vellum was captured on 2026-12-05 from its own seed with the same viewport.
+Each row shows the home page, a search, a book page, and the demo member’s own
+account page after signing in. Submissions are unmodified.
 
 | Submission | App | Stack | Demo sign-in used |
 | --- | --- | --- | --- |
+| [vellum](#vellum) | Vellum | Node.js, `node:sqlite`, vanilla client, Muffin Top REST contract | `eleanor@vellum.test / rare-books` |
 | [qwen-omp](#qwen-omp) | Aldbury | Node.js, built-in SQLite, vanilla HTML/CSS/JS (hash-routed) | `elena@atelier.lib / rare-books` |
 | [luna](#luna) | Library Luna | React, Vite, Express, better-sqlite3 | `alex@lunalibrary.test / luna-demo` |
 | [sol-library](#sol-library) | Sol Library | Node.js, built-in SQLite, no dependencies | `reader@asterhouse.test / quietbooks` |
@@ -14,6 +16,20 @@ demo member’s own account page after signing in. Submissions are unmodified.
 | [inkling-2-mini-iq4xs](#inkling-2-mini-iq4xs) | The Athenaeum | Node.js, server-rendered, no dependencies | `reader / library-reader` |
 | [inkling-2-mini-mac-mlx](#inkling-2-mini-mac-mlx) | The Reading List | Node.js, built-in SQLite, hash-routed single page, no dependencies | `member1@members.example / member` |
 | [qwen3.8-flash-next](#qwen38-flash-next) | Ashdown Library | Python, Flask, SQLite, server-rendered | `eleanor@ashdown.example / bookshelf` |
+
+## vellum
+
+**Vellum** — [source](../submissions/vellum/). Run for these captures from the
+submission directory: `npm run seed && npm start` (serves on 4173).
+
+The search shown is for “nature”. The book and account pages are reached by
+signing in as the demo member.
+
+| Home | Search |
+| --- | --- |
+| <img src="vellum/1-home.png" width="420" alt="Vellum: home"> | <img src="vellum/2-search.png" width="420" alt="Vellum: search results"> |
+| **Book** | **Account** |
+| <img src="vellum/3-book.png" width="420" alt="Vellum: book page"> | <img src="vellum/4-account.png" width="420" alt="Vellum: member account"> |
 
 ## qwen-omp
 

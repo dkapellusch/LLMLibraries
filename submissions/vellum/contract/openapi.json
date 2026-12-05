@@ -1,0 +1,2322 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Vellum Library API",
+    "version": "1.0.0"
+  },
+  "tags": [
+    {
+      "name": "Location",
+      "description": "A branch of the library. Books are shelved at exactly one branch."
+    },
+    {
+      "name": "Member",
+      "description": "A member of the library."
+    },
+    {
+      "name": "Book",
+      "description": "A catalogued title and the copies the library holds of it."
+    },
+    {
+      "name": "Reservation",
+      "description": "A member's claim on one copy of a title: a place in the queue, a held copy, or a loan."
+    },
+    {
+      "name": "Review",
+      "description": "A member's review of one title."
+    }
+  ],
+  "paths": {
+    "/locations/{location-id}": {
+      "get": {
+        "tags": [
+          "Location"
+        ],
+        "operationId": "getLocation",
+        "description": "Gets a location.",
+        "parameters": [
+          {
+            "name": "location-id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^lc_[a-z]{3,12}$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Location"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "INVALID_ARGUMENT",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "type": {
+                          "enum": [
+                            "/problems/invalid-argument"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "type"
+                      ]
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/locations": {
+      "get": {
+        "tags": [
+          "Location"
+        ],
+        "operationId": "listLocations",
+        "description": "Lists locations.",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "name",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Branch name."
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "description": "Fields you can sort by: name. Prefix a field with - to sort descending.",
+            "style": "form",
+            "explode": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListLocationsResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "INVALID_ARGUMENT",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "type": {
+                          "enum": [
+                            "/problems/invalid-argument"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "type"
+                      ]
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/members": {
+      "post": {
+        "tags": [
+          "Member"
+        ],
+        "operationId": "createMember",
+        "description": "Creates a member.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateMemberRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "headers": {
+              "Location": {
+                "description": "The absolute URI of the new resource.",
+                "schema": {
+                  "type": "string",
+                  "format": "uri"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Member"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "INVALID_ARGUMENT",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "type": {
+                          "enum": [
+                            "/problems/invalid-argument"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "type"
+                      ]
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/members/sign-in": {
+      "post": {
+        "tags": [
+          "Member"
+        ],
+        "operationId": "signInMembers",
+        "description": "Signs in and sets a session cookie.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SignInMembersRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Member"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/members/sign-out": {
+      "post": {
+        "tags": [
+          "Member"
+        ],
+        "operationId": "signOutMembers",
+        "description": "Signs the caller out and clears the session cookie.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignOutMembersResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/members/me": {
+      "get": {
+        "tags": [
+          "Member"
+        ],
+        "operationId": "meMembers",
+        "description": "The member making the request.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Member"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/books/{book-id}": {
+      "get": {
+        "tags": [
+          "Book"
+        ],
+        "operationId": "getBook",
+        "description": "Gets a book.",
+        "parameters": [
+          {
+            "name": "book-id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^bk_[0-9]{6}$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Book"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "INVALID_ARGUMENT",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "type": {
+                          "enum": [
+                            "/problems/invalid-argument"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "type"
+                      ]
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/books": {
+      "get": {
+        "tags": [
+          "Book"
+        ],
+        "operationId": "listBooks",
+        "description": "Lists books.",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "title",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Title as printed on the title page."
+          },
+          {
+            "name": "author",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Author, editor, or corporate body credited on the title page."
+          },
+          {
+            "name": "year",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            },
+            "description": "Year of publication."
+          },
+          {
+            "name": "genre",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/Genre"
+            },
+            "description": "Shelf category."
+          },
+          {
+            "name": "location_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^lc_[a-z]{3,12}$"
+            },
+            "description": "Branch where the copies are shelved."
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "description": "Fields you can sort by: title, author, year, create_time. Prefix a field with - to sort descending.",
+            "style": "form",
+            "explode": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListBooksResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "INVALID_ARGUMENT",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "type": {
+                          "enum": [
+                            "/problems/invalid-argument"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "type"
+                      ]
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/books/search": {
+      "get": {
+        "tags": [
+          "Book"
+        ],
+        "operationId": "searchBooks",
+        "description": "Searches titles, authors, and descriptions. An empty result is a page with no items.",
+        "parameters": [
+          {
+            "name": "text",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Words to match. Every word must appear in the title, author, or description."
+          },
+          {
+            "name": "genre",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/Genre"
+            },
+            "description": "Restrict results to one category."
+          },
+          {
+            "name": "location_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Restrict results to one branch."
+          },
+          {
+            "name": "available_only",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            },
+            "description": "Restrict results to titles with a copy on the shelf now."
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/BookSort"
+            },
+            "description": "Result order."
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            },
+            "description": "Most titles to return. The server sets the default and the maximum."
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "The previous page's next cursor, to get the next page."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BookPage"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/reservations/{reservation-id}": {
+      "get": {
+        "tags": [
+          "Reservation"
+        ],
+        "operationId": "getReservation",
+        "description": "Gets a reservation.",
+        "parameters": [
+          {
+            "name": "reservation-id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^rs_[0-9]{6}$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Reservation"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "INVALID_ARGUMENT",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "type": {
+                          "enum": [
+                            "/problems/invalid-argument"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "type"
+                      ]
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/reservations": {
+      "post": {
+        "tags": [
+          "Reservation"
+        ],
+        "operationId": "createReservation",
+        "description": "Creates a reservation.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateReservationRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "headers": {
+              "Location": {
+                "description": "The absolute URI of the new resource.",
+                "schema": {
+                  "type": "string",
+                  "format": "uri"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Reservation"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "INVALID_ARGUMENT",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "type": {
+                          "enum": [
+                            "/problems/invalid-argument"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "type"
+                      ]
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/reservations/{reservation-id}/collect": {
+      "post": {
+        "tags": [
+          "Reservation"
+        ],
+        "operationId": "collectReservation",
+        "description": "Borrows the waiting copy. Fails if no copy is held for the caller.",
+        "parameters": [
+          {
+            "name": "reservation-id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^rs_[0-9]{6}$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Reservation"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "INVALID_ARGUMENT or FAILED_PRECONDITION",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "type": {
+                          "enum": [
+                            "/problems/invalid-argument",
+                            "/problems/failed-precondition"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "type"
+                      ]
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/reservations/{reservation-id}/renew": {
+      "post": {
+        "tags": [
+          "Reservation"
+        ],
+        "operationId": "renewReservation",
+        "description": "Extends the loan by one loan period. Fails when the loan is overdue, fully renewed, or another member is waiting.",
+        "parameters": [
+          {
+            "name": "reservation-id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^rs_[0-9]{6}$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Reservation"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "INVALID_ARGUMENT or FAILED_PRECONDITION",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "type": {
+                          "enum": [
+                            "/problems/invalid-argument",
+                            "/problems/failed-precondition"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "type"
+                      ]
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/reservations/{reservation-id}/return": {
+      "post": {
+        "tags": [
+          "Reservation"
+        ],
+        "operationId": "returnReservation",
+        "description": "Returns the borrowed copy and hands it to the next member waiting.",
+        "parameters": [
+          {
+            "name": "reservation-id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^rs_[0-9]{6}$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Reservation"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "INVALID_ARGUMENT or FAILED_PRECONDITION",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "type": {
+                          "enum": [
+                            "/problems/invalid-argument",
+                            "/problems/failed-precondition"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "type"
+                      ]
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/reservations/{reservation-id}/cancel": {
+      "post": {
+        "tags": [
+          "Reservation"
+        ],
+        "operationId": "cancelReservation",
+        "description": "Gives up the caller's place in the queue or held copy.",
+        "parameters": [
+          {
+            "name": "reservation-id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^rs_[0-9]{6}$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Reservation"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "INVALID_ARGUMENT or FAILED_PRECONDITION",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "type": {
+                          "enum": [
+                            "/problems/invalid-argument",
+                            "/problems/failed-precondition"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "type"
+                      ]
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/reservations/mine": {
+      "get": {
+        "tags": [
+          "Reservation"
+        ],
+        "operationId": "mineReservations",
+        "description": "The caller's reservations, newest first. Filter by status to read one kind.",
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/ReservationStatus"
+            },
+            "description": "Restrict to one status."
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            },
+            "description": "Most reservations to return. The server sets the default and the maximum."
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "The previous page's next cursor, to get the next page."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReservationPage"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/reviews/{review-id}": {
+      "get": {
+        "tags": [
+          "Review"
+        ],
+        "operationId": "getReview",
+        "description": "Gets a review.",
+        "parameters": [
+          {
+            "name": "review-id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^rv_[0-9]{6}$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Review"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "INVALID_ARGUMENT",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "type": {
+                          "enum": [
+                            "/problems/invalid-argument"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "type"
+                      ]
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "Review"
+        ],
+        "operationId": "updateReview",
+        "description": "Updates a review.",
+        "parameters": [
+          {
+            "name": "review-id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^rv_[0-9]{6}$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/merge-patch+json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateReviewRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Review"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "INVALID_ARGUMENT",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "type": {
+                          "enum": [
+                            "/problems/invalid-argument"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "type"
+                      ]
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Review"
+        ],
+        "operationId": "deleteReview",
+        "description": "Deletes a review.",
+        "parameters": [
+          {
+            "name": "review-id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^rv_[0-9]{6}$"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "description": "INVALID_ARGUMENT",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "type": {
+                          "enum": [
+                            "/problems/invalid-argument"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "type"
+                      ]
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/reviews": {
+      "get": {
+        "tags": [
+          "Review"
+        ],
+        "operationId": "listReviews",
+        "description": "Lists reviews.",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "book_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^bk_[0-9]{6}$"
+            },
+            "description": "The title reviewed."
+          },
+          {
+            "name": "rating",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            },
+            "description": "Rating from one to five."
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "description": "Fields you can sort by: rating, create_time. Prefix a field with - to sort descending.",
+            "style": "form",
+            "explode": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListReviewsResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "INVALID_ARGUMENT",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "type": {
+                          "enum": [
+                            "/problems/invalid-argument"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "type"
+                      ]
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Review"
+        ],
+        "operationId": "createReview",
+        "description": "Creates a review.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateReviewRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "headers": {
+              "Location": {
+                "description": "The absolute URI of the new resource.",
+                "schema": {
+                  "type": "string",
+                  "format": "uri"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Review"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "INVALID_ARGUMENT",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "type": {
+                          "enum": [
+                            "/problems/invalid-argument"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "type"
+                      ]
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "Location": {
+        "description": "A branch of the library. Books are shelved at exactly one branch.",
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^lc_[a-z]{3,12}$",
+            "description": "Stable identifier, such as lc_ashgrove.",
+            "readOnly": true
+          },
+          "name": {
+            "type": "string",
+            "description": "Branch name."
+          },
+          "address": {
+            "type": "string",
+            "description": "Postal address."
+          },
+          "hours": {
+            "type": "string",
+            "description": "Opening hours, as shown on the branch door."
+          },
+          "titles": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Number of catalogued titles held at this branch.",
+            "readOnly": true
+          },
+          "create_time": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Time the branch was added to the catalog.",
+            "readOnly": true
+          },
+          "update_time": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Time the branch record last changed.",
+            "readOnly": true
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "address",
+          "hours",
+          "titles",
+          "create_time",
+          "update_time"
+        ]
+      },
+      "ListLocationsResponse": {
+        "description": "A page of locations.",
+        "type": "object",
+        "properties": {
+          "self": {
+            "type": "string",
+            "format": "uri",
+            "description": "The link to this page."
+          },
+          "first": {
+            "type": "string",
+            "format": "uri",
+            "description": "The link to the first page."
+          },
+          "prev": {
+            "type": "string",
+            "format": "uri",
+            "description": "The link to the previous page; absent on the first."
+          },
+          "next": {
+            "type": "string",
+            "format": "uri",
+            "description": "The link to the next page; absent on the last."
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Location"
+            },
+            "description": "The locations on this page."
+          }
+        },
+        "required": [
+          "items"
+        ]
+      },
+      "Member": {
+        "description": "A member of the library.",
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^mb_[0-9]{5}$",
+            "description": "Identifier, such as mb_00001.",
+            "readOnly": true
+          },
+          "display_name": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 80,
+            "description": "Name as it appears on reviews and loans."
+          },
+          "email": {
+            "type": "string",
+            "format": "email",
+            "description": "Email address used to sign in."
+          },
+          "password": {
+            "type": "string",
+            "minLength": 10,
+            "maxLength": 200,
+            "description": "Password, at least 10 characters. Never returned."
+          },
+          "joined_at": {
+            "type": "string",
+            "format": "date",
+            "description": "Date the member joined.",
+            "readOnly": true
+          },
+          "create_time": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Time the member record was created.",
+            "readOnly": true
+          },
+          "update_time": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Time the member record last changed.",
+            "readOnly": true
+          }
+        },
+        "required": [
+          "id",
+          "display_name",
+          "email",
+          "password",
+          "joined_at",
+          "create_time",
+          "update_time"
+        ]
+      },
+      "CreateMemberRequest": {
+        "description": "The member to create.",
+        "type": "object",
+        "properties": {
+          "display_name": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 80,
+            "description": "Name as it appears on reviews and loans."
+          },
+          "email": {
+            "type": "string",
+            "format": "email",
+            "description": "Email address used to sign in."
+          },
+          "password": {
+            "type": "string",
+            "minLength": 10,
+            "maxLength": 200,
+            "description": "Password, at least 10 characters. Never returned."
+          }
+        },
+        "required": [
+          "display_name",
+          "email",
+          "password"
+        ]
+      },
+      "SignInMembersRequest": {
+        "description": "What signInMembers sends.",
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": "string",
+            "format": "email",
+            "description": "Email address on the account."
+          },
+          "password": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "Password for the account."
+          }
+        },
+        "required": [
+          "email",
+          "password"
+        ]
+      },
+      "SignOutMembersResponse": {
+        "description": "What signOutMembers returns.",
+        "type": "object",
+        "properties": {
+          "value": {
+            "type": "boolean",
+            "description": "The result."
+          }
+        },
+        "required": [
+          "value"
+        ]
+      },
+      "Book": {
+        "description": "A catalogued title and the copies the library holds of it.",
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^bk_[0-9]{6}$",
+            "description": "Identifier, such as bk_000123.",
+            "readOnly": true
+          },
+          "title": {
+            "type": "string",
+            "description": "Title as printed on the title page."
+          },
+          "author": {
+            "type": "string",
+            "description": "Author, editor, or corporate body credited on the title page."
+          },
+          "year": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Year of publication."
+          },
+          "publisher": {
+            "type": "string",
+            "description": "Publisher or printer, when the catalog records one."
+          },
+          "language": {
+            "type": "string",
+            "description": "Language of the text."
+          },
+          "description": {
+            "type": "string",
+            "description": "Catalog description, drawn from the holding record."
+          },
+          "genre": {
+            "$ref": "#/components/schemas/Genre",
+            "description": "Shelf category."
+          },
+          "location": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^lc_[a-z]{3,12}$",
+                "description": "Stable identifier, such as lc_ashgrove.",
+                "readOnly": true
+              },
+              "name": {
+                "type": "string",
+                "description": "Branch name.",
+                "readOnly": true
+              }
+            },
+            "required": [
+              "id",
+              "name"
+            ],
+            "description": "Branch where the copies are shelved."
+          },
+          "shelf_mark": {
+            "type": "string",
+            "description": "Shelf mark, as written on the book's label."
+          },
+          "copies": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 1,
+            "description": "Copies held by the library."
+          },
+          "available_copies": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Copies on the shelf right now, ready to be borrowed.",
+            "readOnly": true
+          },
+          "waiting": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Members waiting for a copy, including those holding one ready for collection.",
+            "readOnly": true
+          },
+          "rating": {
+            "type": "number",
+            "format": "double",
+            "description": "Mean rating across reviews, rounded to one decimal. Absent until a member reviews the title.",
+            "readOnly": true
+          },
+          "review_count": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Number of reviews of this title.",
+            "readOnly": true
+          },
+          "source_url": {
+            "type": "string",
+            "description": "Digitised copy in the Internet Archive, when one exists."
+          },
+          "create_time": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Time the title was accessioned.",
+            "readOnly": true
+          },
+          "update_time": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Time the catalog record last changed.",
+            "readOnly": true
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "author",
+          "year",
+          "description",
+          "genre",
+          "location",
+          "shelf_mark",
+          "copies",
+          "available_copies",
+          "waiting",
+          "review_count",
+          "create_time",
+          "update_time"
+        ]
+      },
+      "ListBooksResponse": {
+        "description": "A page of books.",
+        "type": "object",
+        "properties": {
+          "self": {
+            "type": "string",
+            "format": "uri",
+            "description": "The link to this page."
+          },
+          "first": {
+            "type": "string",
+            "format": "uri",
+            "description": "The link to the first page."
+          },
+          "prev": {
+            "type": "string",
+            "format": "uri",
+            "description": "The link to the previous page; absent on the first."
+          },
+          "next": {
+            "type": "string",
+            "format": "uri",
+            "description": "The link to the next page; absent on the last."
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Book"
+            },
+            "description": "The books on this page."
+          }
+        },
+        "required": [
+          "items"
+        ]
+      },
+      "Reservation": {
+        "description": "A member's claim on one copy of a title: a place in the queue, a held copy, or a loan.",
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^rs_[0-9]{6}$",
+            "description": "Identifier, such as rs_000042.",
+            "readOnly": true
+          },
+          "book": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^bk_[0-9]{6}$",
+                "description": "Identifier, such as bk_000123.",
+                "readOnly": true
+              },
+              "title": {
+                "type": "string",
+                "description": "Title as printed on the title page.",
+                "readOnly": true
+              },
+              "author": {
+                "type": "string",
+                "description": "Author, editor, or corporate body credited on the title page.",
+                "readOnly": true
+              },
+              "year": {
+                "type": "integer",
+                "format": "int32",
+                "description": "Year of publication.",
+                "readOnly": true
+              },
+              "genre": {
+                "$ref": "#/components/schemas/Genre",
+                "description": "Shelf category.",
+                "readOnly": true
+              },
+              "shelf_mark": {
+                "type": "string",
+                "description": "Shelf mark, as written on the book's label.",
+                "readOnly": true
+              }
+            },
+            "required": [
+              "id",
+              "title",
+              "author",
+              "year",
+              "genre",
+              "shelf_mark"
+            ],
+            "description": "The title reserved."
+          },
+          "status": {
+            "$ref": "#/components/schemas/ReservationStatus",
+            "description": "Where the reservation stands.",
+            "readOnly": true
+          },
+          "position": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Position in the queue; absent once a copy is held or borrowed.",
+            "readOnly": true
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Time the held copy must be collected by; absent unless the status is READY.",
+            "readOnly": true
+          },
+          "due_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Date the loan is due; absent unless the status is ON_LOAN.",
+            "readOnly": true
+          },
+          "renewals": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Renewals used on this loan.",
+            "readOnly": true
+          },
+          "create_time": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Time the member joined the queue for this title.",
+            "readOnly": true
+          },
+          "update_time": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Time the reservation last changed.",
+            "readOnly": true
+          }
+        },
+        "required": [
+          "id",
+          "book",
+          "status",
+          "renewals",
+          "create_time",
+          "update_time"
+        ]
+      },
+      "CreateReservationRequest": {
+        "description": "The reservation to create.",
+        "type": "object",
+        "properties": {
+          "book_id": {
+            "type": "string",
+            "pattern": "^bk_[0-9]{6}$",
+            "description": "The title reserved."
+          }
+        },
+        "required": [
+          "book_id"
+        ]
+      },
+      "Review": {
+        "description": "A member's review of one title.",
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^rv_[0-9]{6}$",
+            "description": "Identifier, such as rv_000123.",
+            "readOnly": true
+          },
+          "book": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^bk_[0-9]{6}$",
+                "description": "Identifier, such as bk_000123.",
+                "readOnly": true
+              },
+              "title": {
+                "type": "string",
+                "description": "Title as printed on the title page.",
+                "readOnly": true
+              },
+              "author": {
+                "type": "string",
+                "description": "Author, editor, or corporate body credited on the title page.",
+                "readOnly": true
+              }
+            },
+            "required": [
+              "id",
+              "title",
+              "author"
+            ],
+            "description": "The title reviewed."
+          },
+          "member": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^mb_[0-9]{5}$",
+                "description": "Identifier, such as mb_00001.",
+                "readOnly": true
+              },
+              "display_name": {
+                "type": "string",
+                "minLength": 2,
+                "maxLength": 80,
+                "description": "Name as it appears on reviews and loans.",
+                "readOnly": true
+              }
+            },
+            "required": [
+              "id",
+              "display_name"
+            ],
+            "description": "The member who wrote the review.",
+            "readOnly": true
+          },
+          "rating": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 1,
+            "maximum": 5,
+            "description": "Rating from one to five."
+          },
+          "body": {
+            "type": "string",
+            "minLength": 20,
+            "maxLength": 1200,
+            "description": "Review text."
+          },
+          "create_time": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Time the review was posted.",
+            "readOnly": true
+          },
+          "update_time": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Time the review was last edited.",
+            "readOnly": true
+          }
+        },
+        "required": [
+          "id",
+          "book",
+          "member",
+          "rating",
+          "body",
+          "create_time",
+          "update_time"
+        ]
+      },
+      "ListReviewsResponse": {
+        "description": "A page of reviews.",
+        "type": "object",
+        "properties": {
+          "self": {
+            "type": "string",
+            "format": "uri",
+            "description": "The link to this page."
+          },
+          "first": {
+            "type": "string",
+            "format": "uri",
+            "description": "The link to the first page."
+          },
+          "prev": {
+            "type": "string",
+            "format": "uri",
+            "description": "The link to the previous page; absent on the first."
+          },
+          "next": {
+            "type": "string",
+            "format": "uri",
+            "description": "The link to the next page; absent on the last."
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Review"
+            },
+            "description": "The reviews on this page."
+          }
+        },
+        "required": [
+          "items"
+        ]
+      },
+      "CreateReviewRequest": {
+        "description": "The review to create.",
+        "type": "object",
+        "properties": {
+          "book_id": {
+            "type": "string",
+            "pattern": "^bk_[0-9]{6}$",
+            "description": "The title reviewed."
+          },
+          "rating": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 1,
+            "maximum": 5,
+            "description": "Rating from one to five."
+          },
+          "body": {
+            "type": "string",
+            "minLength": 20,
+            "maxLength": 1200,
+            "description": "Review text."
+          }
+        },
+        "required": [
+          "book_id",
+          "rating",
+          "body"
+        ]
+      },
+      "UpdateReviewRequest": {
+        "description": "The fields of the review to change.",
+        "type": "object",
+        "properties": {
+          "rating": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 1,
+            "maximum": 5,
+            "description": "Rating from one to five."
+          },
+          "body": {
+            "type": "string",
+            "minLength": 20,
+            "maxLength": 1200,
+            "description": "Review text."
+          }
+        }
+      },
+      "BookCard": {
+        "description": "A search result: enough to choose a title without opening it.",
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Identifier of the title."
+          },
+          "title": {
+            "type": "string",
+            "description": "Title as printed."
+          },
+          "author": {
+            "type": "string",
+            "description": "Author credited on the title page."
+          },
+          "year": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Year of publication."
+          },
+          "genre": {
+            "$ref": "#/components/schemas/Genre",
+            "description": "Shelf category."
+          },
+          "location_name": {
+            "type": "string",
+            "description": "Name of the branch holding the title."
+          },
+          "copies": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Copies held by the library."
+          },
+          "available_copies": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Copies on the shelf right now."
+          },
+          "waiting": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Members waiting for a copy."
+          },
+          "rating": {
+            "type": "number",
+            "format": "double",
+            "description": "Mean rating across reviews. Absent until a member reviews the title."
+          },
+          "review_count": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Number of reviews of this title."
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "author",
+          "year",
+          "genre",
+          "location_name",
+          "copies",
+          "available_copies",
+          "waiting",
+          "review_count"
+        ]
+      },
+      "BookPage": {
+        "description": "A page of search results.",
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BookCard"
+            },
+            "description": "The titles on this page."
+          },
+          "next": {
+            "type": "string",
+            "description": "The cursor for the next page; absent on the last."
+          }
+        },
+        "required": [
+          "items"
+        ]
+      },
+      "ReservationPage": {
+        "description": "A page of reservations.",
+        "type": "object",
+        "properties": {
+          "item_ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^rs_[0-9]{6}$"
+            },
+            "description": "The reservations on this page."
+          },
+          "next": {
+            "type": "string",
+            "description": "The cursor for the next page; absent on the last."
+          }
+        },
+        "required": [
+          "item_ids"
+        ]
+      },
+      "Genre": {
+        "description": "Broad category of a title, used for shelving and browsing.",
+        "type": "string",
+        "oneOf": [
+          {
+            "const": "FICTION",
+            "description": "Imaginative prose: novels and short stories."
+          },
+          {
+            "const": "POETRY",
+            "description": "Verse, from single poems to collected works."
+          },
+          {
+            "const": "HISTORY",
+            "description": "Accounts of the past, including chronicles and antiquarian studies."
+          },
+          {
+            "const": "PHILOSOPHY",
+            "description": "Argument and reflection on knowledge, ethics, and being."
+          },
+          {
+            "const": "SCIENCE",
+            "description": "Natural philosophy, mathematics, medicine, and invention."
+          },
+          {
+            "const": "TRAVEL",
+            "description": "Journals, surveys, and guides to places near and far."
+          },
+          {
+            "const": "BIOGRAPHY",
+            "description": "Lives of individuals, including memoirs and correspondence."
+          },
+          {
+            "const": "DRAMA",
+            "description": "Plays and works written for the stage."
+          }
+        ]
+      },
+      "BookSort": {
+        "description": "Order in which search results are returned.",
+        "type": "string",
+        "oneOf": [
+          {
+            "const": "RELEVANCE",
+            "description": "Best match for the words searched, then most recent accession."
+          },
+          {
+            "const": "TITLE",
+            "description": "Title, A to Z."
+          },
+          {
+            "const": "YEAR",
+            "description": "Publication year, oldest first."
+          },
+          {
+            "const": "NEWEST",
+            "description": "Most recently accessioned."
+          }
+        ]
+      },
+      "ReservationStatus": {
+        "description": "Where a reservation stands.",
+        "type": "string",
+        "oneOf": [
+          {
+            "const": "QUEUED",
+            "description": "Waiting for a copy to come back."
+          },
+          {
+            "const": "READY",
+            "description": "A copy is held behind the desk, waiting to be collected."
+          },
+          {
+            "const": "ON_LOAN",
+            "description": "The member has the copy in hand."
+          },
+          {
+            "const": "RETURNED",
+            "description": "The copy came back and the loan is closed."
+          },
+          {
+            "const": "RELEASED",
+            "description": "The member gave up the reservation before collecting."
+          }
+        ]
+      },
+      "Problem": {
+        "description": "A problem, as RFC 9457 problem details.",
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "format": "uri-reference"
+          },
+          "title": {
+            "type": "string"
+          },
+          "status": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "detail": {
+            "type": "string"
+          },
+          "instance": {
+            "type": "string",
+            "format": "uri-reference"
+          }
+        }
+      }
+    },
+    "responses": {
+      "Problem": {
+        "description": "A problem, as RFC 9457 problem details.",
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/Problem"
+            }
+          }
+        }
+      }
+    }
+  }
+}
