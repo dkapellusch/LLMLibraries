@@ -531,7 +531,9 @@
             "in": "query",
             "required": true,
             "schema": {
-              "type": "string"
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120
             },
             "description": "Words to match. Every word must appear in the title, author, or description."
           },
