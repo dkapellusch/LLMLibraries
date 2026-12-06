@@ -19,21 +19,28 @@ type Location @resource(create: NONE, update: NONE, delete: NONE) {
 }
 
 "A member of the library."
-type Member @resource(get: NONE, list: NONE, update: NONE, delete: NONE) {
+type Member @resource(get: NONE, list: NONE, update: NONE, delete: NONE, create: NONE) {
   "Identifier, such as mb_00001."
   id: ID! @pattern(regex: "^mb_[0-9]{5}$")
   "Name as it appears on reviews and loans."
   displayName: String! @length(min: 2, max: 80)
   "Email address used to sign in."
   email: String! @format(as: EMAIL)
-  "Password, at least 10 characters. Never returned."
-  password: String! @length(min: 10, max: 200) @input(update: NONE)
   "Date the member joined."
   joinedAt: Date! @input(create: NONE, update: NONE)
   "Time the member record was created."
   createTime: DateTime! @created
   "Time the member record last changed."
   updateTime: DateTime! @updated
+  "Joins the library and sets a session cookie."
+  join(
+    "Name as it will appear on reviews and loans."
+    displayName: String! @length(min: 2, max: 80)
+    "Email address, which signs the member in."
+    email: String! @format(as: EMAIL)
+    "Password, at least 10 characters."
+    password: String! @length(min: 10, max: 200)
+  ): Member! @mutation @errors(codes: [ALREADY_EXISTS])
   "Signs in and sets a session cookie."
   signIn(
     "Email address on the account."
@@ -46,6 +53,7 @@ type Member @resource(get: NONE, list: NONE, update: NONE, delete: NONE) {
   "The member making the request."
   me: Member! @query
 }
+
 
 "Broad category of a title, used for shelving and browsing."
 enum Genre {
@@ -127,8 +135,8 @@ type Book @resource(create: NONE, update: NONE, delete: NONE) {
     locationId: ID
     "Restrict results to titles with a copy on the shelf now."
     availableOnly: Boolean
-    "Result order."
-    sort: BookSort
+    "Result order: relevance, title, year, or create_time; prefix one with - to reverse it."
+    sort: [String!]
     "Most titles to return. The server sets the default and the maximum."
     limit: Int
     "The previous page's next cursor, to get the next page."
@@ -228,20 +236,9 @@ type Reservation @resource(list: NONE, update: NONE, delete: NONE) {
   mine(
     "Restrict to one status."
     status: ReservationStatus
-    "Most reservations to return. The server sets the default and the maximum."
-    limit: Int
-    "The previous page's next cursor, to get the next page."
-    cursor: String
-  ): ReservationPage! @query
+  ): [Reservation!]! @query
 }
 
-"A page of reservations."
-type ReservationPage {
-  "The reservations on this page."
-  items: [Reservation!]!
-  "The cursor for the next page; absent on the last."
-  next: String
-}
 
 "A member's review of one title."
 type Review @resource {
@@ -250,7 +247,7 @@ type Review @resource {
   "The title reviewed."
   book: Book! @filterBy @input(update: NONE) @subset(fields: "{ id title author }")
   "The member who wrote the review."
-  member: Member! @input(create: NONE, update: NONE) @subset(fields: "{ id displayName }")
+  member: Member! @filterBy @input(create: NONE, update: NONE) @subset(fields: "{ id displayName }")
   "Rating from one to five."
   rating: Int! @range(min: 1, max: 5) @filterBy @sortBy
   "Review text."

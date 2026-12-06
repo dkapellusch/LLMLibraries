@@ -153,6 +153,27 @@ test('a book carries its branch, shelf mark, and live availability', async () =>
   assert.ok(res.body.available_copies <= res.body.copies);
 });
 
+test('the contract decides which errors a request gets', async () => {
+  // These are the contract's own rules, not mine: a malformed id is
+  // INVALID_ARGUMENT (the schema gives ids a pattern), an unknown id is
+  // NOT_FOUND, and a filter outside its enum is INVALID_ARGUMENT.
+  const shaped = await client().get('/books/BAD-ID');
+  assert.equal(shaped.status, 400);
+  assert.equal(shaped.body.type, '/problems/invalid-argument');
+
+  const missing = await client().get('/books/bk_999999');
+  assert.equal(missing.status, 404);
+  assert.equal(missing.body.type, '/problems/not-found');
+
+  const badEnum = await client().get('/books', { query: { genre: 'NOPE' } });
+  assert.equal(badEnum.status, 400);
+  assert.equal(badEnum.body.type, '/problems/invalid-argument');
+
+  const badInt = await client().get('/books', { query: { limit: 'abc' } });
+  assert.equal(badInt.status, 400);
+  assert.equal(badInt.body.type, '/problems/invalid-argument');
+});
+
 test('an unknown book is a 404 problem document', async () => {
   const res = await client().get('/books/bk_999999');
   assert.equal(res.status, 404);
@@ -160,11 +181,11 @@ test('an unknown book is a 404 problem document', async () => {
 });
 
 test('list pages by cursor without repeating a title', async () => {
-  const first = await client().get('/books', { query: { limit: 5, sort: 'TITLE' } });
+  const first = await client().get('/books', { query: { limit: 5, sort: 'title' } });
   assert.equal(first.status, 200);
   assert.equal(first.body.items.length, 5);
   assert.ok(first.body.next);
-  const second = await client().get('/books', { query: { limit: 5, sort: 'TITLE', cursor: first.body.next.split('cursor=')[1] } });
+  const second = await client().get('/books', { query: { limit: 5, sort: 'title', cursor: first.body.next.split('cursor=')[1] } });
   assert.equal(second.status, 200);
   const ids = new Set(first.body.items.map((b) => b.id));
   for (const book of second.body.items) assert.ok(!ids.has(book.id), 'a title repeated across pages');
@@ -175,7 +196,7 @@ test('paging every list to the end never repeats or drops a title', async () => 
   // tiebreaker disagrees with the cursor predicate skips rows or loops. Walk
   // each ordering to the last page and count.
   const counts = {};
-  for (const sort of ['TITLE', 'AUTHOR', 'YEAR', 'NEWEST']) {
+  for (const sort of ['title', 'author', 'year', '-create_time']) {
     const seen = new Set();
     let cursor;
     let pages = 0;
@@ -199,7 +220,7 @@ test('paging every list to the end never repeats or drops a title', async () => 
 
 test('search pages in every order without repeats', async () => {
   const seen = {};
-  for (const sort of ['RELEVANCE', 'TITLE', 'YEAR', 'NEWEST']) {
+  for (const sort of ['relevance', 'title', 'year', '-create_time']) {
     const ids = new Set();
     let cursor;
     let pages = 0;
@@ -219,6 +240,13 @@ test('search pages in every order without repeats', async () => {
   const [first, ...rest] = Object.values(seen);
   for (const n of rest) assert.equal(n, first, 'each sort must find the same titles');
   assert.ok(first > 0);
+});
+
+test('an unknown sort field is a 400 problem document', async () => {
+  const res = await client().get('/books', { query: { sort: 'TITLE' } });
+  assert.equal(res.status, 400);
+  assert.equal(res.body.type, '/problems/invalid-argument');
+  assert.match(res.body.detail, /sort must be one of/);
 });
 
 test('a malformed cursor is rejected rather than silently reset', async () => {
@@ -244,10 +272,10 @@ const email = (prefix) => `${prefix}${Date.now()}${Math.floor(Math.random() * 10
 
 test('a new member can join, and is signed in', async () => {
   alice = client();
-  const res = await alice.post('/members', {
+  const res = await alice.post('/members/join', {
     body: { display_name: 'Alice Ash', email: email('alice'), password: 'a-long-password' },
   });
-  assert.equal(res.status, 201);
+  assert.equal(res.status, 200);
   assert.match(res.body.id, /^mb_[0-9]{5}$/);
   assert.equal(res.body.password, undefined, 'the member response must not carry a password');
   assert.ok(alice.cookie.length > 0, 'joining should set a session cookie');
@@ -258,7 +286,7 @@ test('a new member can join, and is signed in', async () => {
 });
 
 test('a short password is refused', async () => {
-  const res = await client().post('/members', {
+  const res = await client().post('/members/join', {
     body: { display_name: 'Short Pass', email: email('short'), password: 'abc' },
   });
   assert.equal(res.status, 400);
@@ -267,11 +295,11 @@ test('a short password is refused', async () => {
 
 test('a duplicate email is a conflict', async () => {
   const address = email('dup');
-  const first = await client().post('/members', {
+  const first = await client().post('/members/join', {
     body: { display_name: 'First', email: address, password: 'a-long-password' },
   });
-  assert.equal(first.status, 201);
-  const second = await client().post('/members', {
+  assert.equal(first.status, 200);
+  const second = await client().post('/members/join', {
     body: { display_name: 'Second', email: address, password: 'a-long-password' },
   });
   assert.equal(second.status, 409);
@@ -280,7 +308,7 @@ test('a duplicate email is a conflict', async () => {
 
 test('signing in with the wrong password fails, and the right one works', async () => {
   const address = email('signin');
-  await client().post('/members', {
+  await client().post('/members/join', {
     body: { display_name: 'Sign In', email: address, password: 'correct-horse' },
   });
   const wrong = await client().post('/members/sign-in', { body: { email: address, password: 'wrong-horse' } });
@@ -300,7 +328,7 @@ test('a member-only endpoint refuses an anonymous caller', async () => {
 test('signing out ends the session', async () => {
   bob = client();
   const address = email('signout');
-  await bob.post('/members', { body: { display_name: 'Bob Bell', email: address, password: 'a-long-password' } });
+  await bob.post('/members/join', { body: { display_name: 'Bob Bell', email: address, password: 'a-long-password' } });
   assert.equal((await bob.get('/members/me')).status, 200);
   const out = await bob.post('/members/sign-out');
   assert.equal(out.status, 200);
@@ -360,7 +388,7 @@ test('a loan can be renewed twice, then refuses', async () => {
 
 test('another member can queue behind a loan, and the queue is ordered', async () => {
   bob = client();
-  await bob.post('/members', {
+  await bob.post('/members/join', {
     body: { display_name: 'Bob Queue', email: email('queue'), password: 'a-long-password' },
   });
   const res = await bob.post('/reservations', { body: { book_id: loanBook } });
@@ -369,7 +397,7 @@ test('another member can queue behind a loan, and the queue is ordered', async (
   assert.equal(res.body.position, 1, 'Bob is first in line behind Alice\'s loan');
 
   const third = client();
-  await third.post('/members', {
+  await third.post('/members/join', {
     body: { display_name: 'Cara Queue', email: email('queue2'), password: 'a-long-password' },
   });
   const later = await third.post('/reservations', { body: { book_id: loanBook } });
@@ -390,8 +418,8 @@ test('a title with someone waiting cannot be renewed', async () => {
   const held = res.body.id;
 
   const cara = client();
-  const joined = await cara.post('/members', { body: { display_name: 'Cara Wait', email: email('wait'), password: 'a-long-password' } });
-  assert.equal(joined.status, 201, JSON.stringify(joined.body));
+  const joined = await cara.post('/members/join', { body: { display_name: 'Cara Wait', email: email('wait'), password: 'a-long-password' } });
+  assert.equal(joined.status, 200, JSON.stringify(joined.body));
   const queued = await cara.post('/reservations', { body: { book_id: free.id } });
   assert.equal(queued.status, 201, JSON.stringify(queued.body));
   assert.equal(queued.body.status, 'QUEUED');
@@ -450,12 +478,12 @@ test('cancelling a held copy passes it to the next member in line', async () => 
   assert.ok(book, 'the seed should leave a single-copy title free');
 
   const holder = client();
-  const held = await holder.post('/members', { body: { display_name: 'Hold Holder', email: email('holder'), password: 'a-long-password' } });
+  const held = await holder.post('/members/join', { body: { display_name: 'Hold Holder', email: email('holder'), password: 'a-long-password' } });
   const first = await holder.post('/reservations', { body: { book_id: book.id } });
   assert.equal(first.body.status, 'ON_LOAN', 'the first claim is a loan');
 
   const waiter = client();
-  await waiter.post('/members', { body: { display_name: 'Queue Waiter', email: email('waiter'), password: 'a-long-password' } });
+  await waiter.post('/members/join', { body: { display_name: 'Queue Waiter', email: email('waiter'), password: 'a-long-password' } });
   const second = await waiter.post('/reservations', { body: { book_id: book.id } });
   assert.equal(second.body.status, 'QUEUED');
 
@@ -532,9 +560,120 @@ test('the author can delete a review', async () => {
 // ---------------------------------------------------------------------------
 // Contract conformance
 
+const contract = JSON.parse(
+  (await import('node:fs')).readFileSync(join(ROOT, 'contract', 'openapi.json'), 'utf8'),
+);
+
+// Walks a real response against the schema the contract names for it: every
+// required field is present, every present field is declared, and each value
+// has the type the document gives it. This is the check that catches a handler
+// returning a shape the document does not describe.
+function conforms(schema, value, at) {
+  if (schema.$ref) {
+    const path = schema.$ref.replace(/^#\//, '').split('/');
+    const target = path.reduce((node, key) => node?.[key], contract);
+    return conforms(target, value, at);
+  }
+  if (Array.isArray(schema.allOf)) {
+    for (const part of schema.allOf) conforms(part, value, at);
+    return;
+  }
+  const oneOf = schema.oneOf?.every((s) => s.const !== undefined) ? schema.oneOf.map((s) => s.const) : null;
+  if (oneOf) {
+    assert.ok(oneOf.includes(value), `${at} should be one of ${oneOf.join(', ')}, got ${value}`);
+    return;
+  }
+  if (value === null) {
+    assert.notEqual(schema.type, 'object', `${at} is not nullable`);
+    return;
+  }
+  switch (schema.type) {
+    case 'object': {
+      assert.equal(typeof value, 'object', `${at} should be an object`);
+      const properties = schema.properties ?? {};
+      for (const key of Object.keys(value)) {
+        assert.ok(properties[key], `${at}.${key} is not in the contract`);
+      }
+      for (const key of schema.required ?? []) {
+        assert.ok(value[key] !== undefined, `${at}.${key} is required`);
+      }
+      for (const [key, sub] of Object.entries(properties)) {
+        if (value[key] !== undefined) conforms(sub, value[key], `${at}.${key}`);
+      }
+      return;
+    }
+    case 'array': {
+      assert.ok(Array.isArray(value), `${at} should be an array`);
+      value.forEach((item, i) => conforms(schema.items, item, `${at}[${i}]`));
+      return;
+    }
+    case 'integer':
+      assert.ok(Number.isInteger(value), `${at} should be an integer, got ${value}`);
+      return;
+    case 'number':
+      assert.equal(typeof value, 'number', `${at} should be a number`);
+      return;
+    case 'boolean':
+      assert.equal(typeof value, 'boolean', `${at} should be a boolean`);
+      return;
+    case 'string': {
+      assert.equal(typeof value, 'string', `${at} should be a string`);
+      if (schema.pattern) assert.match(value, new RegExp(schema.pattern), `${at} should match its pattern`);
+      return;
+    }
+    default:
+  }
+}
+
+const responseSchema = (path, method, status) => {
+  const content = contract.paths[path][method].responses[String(status)].content;
+  return content['application/json'].schema;
+};
+
+test('every response matches the shape its operation declares', async () => {
+  const shapes = [
+    ['/locations', 'get', 200, (c) => c.get('/locations')],
+    ['/locations/{location-id}', 'get', 200, (c) => c.get('/locations/lc_ashgrove')],
+    ['/books', 'get', 200, (c) => c.get('/books', { query: { limit: 2 } })],
+    ['/books/{book-id}', 'get', 200, (c) => c.get(`/books/${someBook()}`)],
+    ['/books/search', 'get', 200, (c) => c.get('/books/search', { query: { text: 'history', limit: 2 } })],
+    ['/reviews', 'get', 200, (c) => c.get('/reviews', { query: { limit: 2 } })],
+  ];
+  for (const [path, method, status, call] of shapes) {
+    const res = await call(client());
+    assert.equal(res.status, status, `${method.toUpperCase()} ${path}`);
+    conforms(responseSchema(path, method, status), res.body, `${method.toUpperCase()} ${path}`);
+  }
+});
+
+test('an authenticated member\'s own responses match their declared shapes', async () => {
+  const member = client();
+  const joined = await member.post('/members/join', {
+    body: { display_name: 'Shape Check', email: email('shape'), password: 'a-long-password' },
+  });
+  assert.equal(joined.status, 200);
+  conforms(responseSchema('/members/join', 'post', 200), joined.body, 'POST /members/join');
+
+  const book = someBook();
+  const held = await member.post('/reservations', { body: { book_id: book } });
+  assert.equal(held.status, 201);
+  conforms(responseSchema('/reservations', 'post', 201), held.body, 'POST /reservations');
+
+  const mine = await member.get('/reservations/mine');
+  assert.equal(mine.status, 200);
+  conforms(responseSchema('/reservations/mine', 'get', 200), mine.body, 'GET /reservations/mine');
+
+  const review = await member.post('/reviews', {
+    body: { book_id: book, rating: 3, body: 'A tidy copy with a sound binding and clean plates.' },
+  });
+  assert.equal(review.status, 201);
+  conforms(responseSchema('/reviews', 'post', 201), review.body, 'POST /reviews');
+
+  const out = await member.post('/members/sign-out');
+  conforms(responseSchema('/members/sign-out', 'post', 200), out.body, 'POST /members/sign-out');
+});
+
 test('every documented operation exists at its documented path', async () => {
-  const { readFileSync } = await import('node:fs');
-  const contract = JSON.parse(readFileSync(join(ROOT, 'contract', 'openapi.json'), 'utf8'));
   const unauthenticated = [];
   for (const [path, ops] of Object.entries(contract.paths)) {
     for (const [method, op] of Object.entries(ops)) {

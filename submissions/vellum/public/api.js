@@ -11,6 +11,8 @@ export class ApiError extends Error {
   }
 }
 
+// A PATCH is a merge patch, which is the media type the contract declares for
+// an update; every other body is JSON.
 async function request(path, { method = 'GET', body, query } = {}) {
   const url = new URL(path, location.origin);
   for (const [key, value] of Object.entries(query ?? {})) {
@@ -20,7 +22,9 @@ async function request(path, { method = 'GET', body, query } = {}) {
   const response = await fetch(url, {
     method,
     credentials: 'same-origin',
-    headers: body === undefined ? {} : { 'content-type': 'application/json' },
+    headers: body === undefined
+      ? {}
+      : { 'content-type': method === 'PATCH' ? 'application/merge-patch+json' : 'application/json' },
     body: body === undefined ? undefined : JSON.stringify(body),
   });
   if (response.status === 204) return undefined;
@@ -42,7 +46,7 @@ export const api = {
 
   // account
   me: () => request('/members/me'),
-  join: (body) => request('/members', { method: 'POST', body }),
+  join: (body) => request('/members/join', { method: 'POST', body }),
   signIn: (body) => request('/members/sign-in', { method: 'POST', body }),
   signOut: () => request('/members/sign-out', { method: 'POST' }),
 

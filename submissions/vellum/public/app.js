@@ -181,7 +181,7 @@ const GENRES = ['FICTION', 'POETRY', 'HISTORY', 'PHILOSOPHY', 'SCIENCE', 'TRAVEL
 async function homeView() {
   const [branches, latest] = await Promise.all([
     api.locations(),
-    api.listBooks({ sort: 'NEWEST', limit: 8 }),
+    api.listBooks({ sort: '-create_time', limit: 8 }),
   ]);
   const titles = branches.items.reduce((sum, b) => sum + b.titles, 0);
 
@@ -204,7 +204,7 @@ async function homeView() {
     <section class="wrap band band--tight">
       <div class="results-head">
         <h2>Recently accessioned</h2>
-        <a class="button--link" href="#/catalog?sort=NEWEST">Browse the full catalog</a>
+        <a class="button--link" href="#/catalog?sort=-create_time">Browse the full catalog</a>
       </div>
       <ul class="grid">${latest.items.map(card).join('')}</ul>
     </section>
@@ -226,14 +226,14 @@ async function homeView() {
 
 async function catalogView(params) {
   const query = params.searchParams;
-  const sort = query.get('sort') ?? 'NEWEST';
+  const sort = query.get('sort') ?? '-create_time';
   const genre = query.get('genre');
   const locationId = query.get('location_id');
   const cursor = query.get('cursor');
 
   const [branches, page] = await Promise.all([
     api.locations(),
-    api.listBooks({ sort, genre, locationId, cursor, limit: 24 }),
+    api.listBooks({ sort, genre, location_id: locationId, cursor, limit: 24 }),
   ]);
 
   const qs = (patch) => {
@@ -264,10 +264,10 @@ async function catalogView(params) {
         <a class="chip" href="${qs({ location_id: null })}" ${locationId ? '' : 'aria-pressed="true"'}>All</a>
         ${branches.items.map((b) => `<a class="chip" href="${qs({ location_id: b.id })}" ${locationId === b.id ? 'aria-pressed="true"' : ''}>${esc(b.name)}</a>`).join('')}
         <span class="label" style="margin-inline-start:auto">Order</span>
-        <a class="chip" href="${qs({ sort: 'NEWEST' })}" ${sort === 'NEWEST' ? 'aria-pressed="true"' : ''}>Accessioned</a>
-        <a class="chip" href="${qs({ sort: 'TITLE' })}" ${sort === 'TITLE' ? 'aria-pressed="true"' : ''}>Title</a>
-        <a class="chip" href="${qs({ sort: 'AUTHOR' })}" ${sort === 'AUTHOR' ? 'aria-pressed="true"' : ''}>Author</a>
-        <a class="chip" href="${qs({ sort: 'YEAR' })}" ${sort === 'YEAR' ? 'aria-pressed="true"' : ''}>Year</a>
+        <a class="chip" href="${qs({ sort: '-create_time' })}" ${sort === '-create_time' ? 'aria-pressed="true"' : ''}>Accessioned</a>
+        <a class="chip" href="${qs({ sort: 'title' })}" ${sort === 'title' ? 'aria-pressed="true"' : ''}>Title</a>
+        <a class="chip" href="${qs({ sort: 'author' })}" ${sort === 'author' ? 'aria-pressed="true"' : ''}>Author</a>
+        <a class="chip" href="${qs({ sort: 'year' })}" ${sort === 'year' ? 'aria-pressed="true"' : ''}>Year</a>
       </div>
 
       ${count
@@ -285,10 +285,10 @@ async function searchView(params) {
   const text = query.get('text') ?? '';
   const genre = query.get('genre');
   const availableOnly = query.get('available_only') === 'true';
-  const sort = query.get('sort') ?? 'RELEVANCE';
+  const sort = query.get('sort') ?? 'relevance';
   if (!text.trim()) return homeView();
 
-  const page = await api.search({ text, genre, availableOnly, sort, limit: 24 });
+  const page = await api.search({ text, genre, available_only: availableOnly, sort, limit: 24 });
 
   const qs = (patch) => {
     const next = new URLSearchParams(query);
@@ -315,10 +315,10 @@ async function searchView(params) {
       </div>
       <div class="filters" role="group" aria-label="Order results">
         <span class="label">Order</span>
-        <a class="chip" href="${qs({ sort: 'RELEVANCE' })}" ${sort === 'RELEVANCE' ? 'aria-pressed="true"' : ''}>Relevance</a>
-        <a class="chip" href="${qs({ sort: 'TITLE' })}" ${sort === 'TITLE' ? 'aria-pressed="true"' : ''}>Title</a>
-        <a class="chip" href="${qs({ sort: 'YEAR' })}" ${sort === 'YEAR' ? 'aria-pressed="true"' : ''}>Year</a>
-        <a class="chip" href="${qs({ sort: 'NEWEST' })}" ${sort === 'NEWEST' ? 'aria-pressed="true"' : ''}>Accessioned</a>
+        <a class="chip" href="${qs({ sort: 'relevance' })}" ${sort === 'relevance' ? 'aria-pressed="true"' : ''}>Relevance</a>
+        <a class="chip" href="${qs({ sort: 'title' })}" ${sort === 'title' ? 'aria-pressed="true"' : ''}>Title</a>
+        <a class="chip" href="${qs({ sort: 'year' })}" ${sort === 'year' ? 'aria-pressed="true"' : ''}>Year</a>
+        <a class="chip" href="${qs({ sort: '-create_time' })}" ${sort === '-create_time' ? 'aria-pressed="true"' : ''}>Accessioned</a>
       </div>
 
       ${page.items.length
@@ -336,7 +336,7 @@ async function searchView(params) {
 async function bookView(id) {
   const book = await api.book(id);
   const [reviews, mine] = await Promise.all([
-    api.reviews({ bookId: id, limit: 12 }),
+    api.reviews({ book_id: id, limit: 12 }),
     member ? api.myReservations().catch(() => ({ items: [] })) : Promise.resolve({ items: [] }),
   ]);
   const claim = mine.items.find((r) => r.book.id === id && r.status !== 'RETURNED' && r.status !== 'RELEASED');
@@ -531,14 +531,14 @@ async function accountView() {
   }
   const [reservations, myReviews] = await Promise.all([
     api.myReservations(),
-    api.reviews({ limit: 40 }),
+    api.reviews({ member_id: member.id, limit: 40 }),
   ]);
   const mine = reservations.items;
   const active = mine.filter((r) => r.status === 'READY' || r.status === 'ON_LOAN');
   const queued = mine.filter((r) => r.status === 'QUEUED');
   const past = mine.filter((r) => r.status === 'RETURNED' || r.status === 'RELEASED');
 
-  const reviewSection = myReviews.items.filter((r) => r.member.id === member.id);
+  const reviewSection = myReviews.items;
 
   app.replaceChildren(frag(`
     <section class="wrap">
@@ -727,7 +727,7 @@ async function branchesView() {
   // One title per branch, chosen from the middle of its own shelf so the five
   // rooms do not all quote the same alphabetically-first book.
   const samples = await Promise.all(branches.items.map((b) => api.listBooks({
-    locationId: b.id, sort: 'NEWEST', limit: 3,
+    location_id: b.id, sort: '-create_time', limit: 3,
   }).catch(() => ({ items: [] }))));
 
   app.replaceChildren(frag(`
@@ -782,9 +782,10 @@ function wireLoan(book, claim) {
       const result = await attempt(() => api.reserve(book.id));
       reserve.disabled = false;
       if (!result) return;
-      announce(result.status === 'READY'
-        ? 'A copy is held for you at the desk.'
-        : `You are ${ordinal(result.position ?? 1)} in line.`);
+      announce({
+        ON_LOAN: 'Borrowed. The loan runs 21 days.',
+        READY: 'A copy is held for you at the desk.',
+      }[result.status] ?? `You are ${ordinal(result.position ?? 1)} in line.`);
       await bookView(book.id);
     });
   }

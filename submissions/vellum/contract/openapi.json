@@ -182,35 +182,26 @@
         }
       }
     },
-    "/members": {
+    "/members/join": {
       "post": {
         "tags": [
           "Member"
         ],
-        "operationId": "createMember",
-        "description": "Creates a member.",
+        "operationId": "joinMembers",
+        "description": "Joins the library and sets a session cookie.",
         "requestBody": {
           "required": true,
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/CreateMemberRequest"
+                "$ref": "#/components/schemas/JoinMembersRequest"
               }
             }
           }
         },
         "responses": {
-          "201": {
-            "description": "Created",
-            "headers": {
-              "Location": {
-                "description": "The absolute URI of the new resource.",
-                "schema": {
-                  "type": "string",
-                  "format": "uri"
-                }
-              }
-            },
+          "200": {
+            "description": "OK",
             "content": {
               "application/json": {
                 "schema": {
@@ -219,8 +210,8 @@
               }
             }
           },
-          "400": {
-            "description": "INVALID_ARGUMENT",
+          "409": {
+            "description": "ALREADY_EXISTS",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -233,7 +224,7 @@
                       "properties": {
                         "type": {
                           "enum": [
-                            "/problems/invalid-argument"
+                            "/problems/already-exists"
                           ]
                         }
                       },
@@ -576,9 +567,14 @@
             "in": "query",
             "required": false,
             "schema": {
-              "$ref": "#/components/schemas/BookSort"
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
             },
-            "description": "Result order."
+            "description": "Result order: relevance, title, year, or create_time; prefix one with - to reverse it.",
+            "style": "form",
+            "explode": false
           },
           {
             "name": "limit",
@@ -1017,25 +1013,6 @@
               "$ref": "#/components/schemas/ReservationStatus"
             },
             "description": "Restrict to one status."
-          },
-          {
-            "name": "limit",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "integer",
-              "format": "int32"
-            },
-            "description": "Most reservations to return. The server sets the default and the maximum."
-          },
-          {
-            "name": "cursor",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "string"
-            },
-            "description": "The previous page's next cursor, to get the next page."
           }
         ],
         "responses": {
@@ -1044,7 +1021,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ReservationPage"
+                  "$ref": "#/components/schemas/MineReservationsResponse"
                 }
               }
             }
@@ -1274,6 +1251,16 @@
               "pattern": "^bk_[0-9]{6}$"
             },
             "description": "The title reviewed."
+          },
+          {
+            "name": "member_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^mb_[0-9]{5}$"
+            },
+            "description": "The member who wrote the review."
           },
           {
             "name": "rating",
@@ -1523,12 +1510,6 @@
             "format": "email",
             "description": "Email address used to sign in."
           },
-          "password": {
-            "type": "string",
-            "minLength": 10,
-            "maxLength": 200,
-            "description": "Password, at least 10 characters. Never returned."
-          },
           "joined_at": {
             "type": "string",
             "format": "date",
@@ -1552,32 +1533,31 @@
           "id",
           "display_name",
           "email",
-          "password",
           "joined_at",
           "create_time",
           "update_time"
         ]
       },
-      "CreateMemberRequest": {
-        "description": "The member to create.",
+      "JoinMembersRequest": {
+        "description": "What joinMembers sends.",
         "type": "object",
         "properties": {
           "display_name": {
             "type": "string",
             "minLength": 2,
             "maxLength": 80,
-            "description": "Name as it appears on reviews and loans."
+            "description": "Name as it will appear on reviews and loans."
           },
           "email": {
             "type": "string",
             "format": "email",
-            "description": "Email address used to sign in."
+            "description": "Email address, which signs the member in."
           },
           "password": {
             "type": "string",
             "minLength": 10,
             "maxLength": 200,
-            "description": "Password, at least 10 characters. Never returned."
+            "description": "Password, at least 10 characters."
           }
         },
         "required": [
@@ -1905,6 +1885,22 @@
           "book_id"
         ]
       },
+      "MineReservationsResponse": {
+        "description": "What mineReservations returns.",
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Reservation"
+            },
+            "description": "The result."
+          }
+        },
+        "required": [
+          "items"
+        ]
+      },
       "Review": {
         "description": "A member's review of one title.",
         "type": "object",
@@ -2172,27 +2168,6 @@
         },
         "required": [
           "items"
-        ]
-      },
-      "ReservationPage": {
-        "description": "A page of reservations.",
-        "type": "object",
-        "properties": {
-          "item_ids": {
-            "type": "array",
-            "items": {
-              "type": "string",
-              "pattern": "^rs_[0-9]{6}$"
-            },
-            "description": "The reservations on this page."
-          },
-          "next": {
-            "type": "string",
-            "description": "The cursor for the next page; absent on the last."
-          }
-        },
-        "required": [
-          "item_ids"
         ]
       },
       "Genre": {

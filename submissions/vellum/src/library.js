@@ -6,7 +6,7 @@ import {
   hashPassword, verifyPassword, transaction,
 } from './db.js';
 import {
-  bookId, reservationId, reviewId, memberId, LOCATION_IDS,
+  reservationId, reviewId, memberId,
 } from './ids.js';
 
 // The library's terms. Changing one changes both the rules and the copy the
@@ -15,10 +15,6 @@ export const LOAN_DAYS = 21;
 export const HOLD_DAYS = 4;
 export const MAX_RENEWALS = 2;
 
-// The categories the catalog uses. Exported so the HTTP layer can validate a
-// filter against the same list the schema declares.
-export const GENRES = ['FICTION', 'POETRY', 'HISTORY', 'PHILOSOPHY', 'SCIENCE', 'TRAVEL', 'BIOGRAPHY', 'DRAMA'];
-export const STATUSES = ['QUEUED', 'READY', 'ON_LOAN', 'RETURNED', 'RELEASED'];
 export const PAGE_DEFAULT = 24;
 export const PAGE_MAX = 60;
 
@@ -41,9 +37,6 @@ const precondition = (message) => new LibraryError('FAILED_PRECONDITION', messag
 // ---------------------------------------------------------------------------
 // Row shaping: rows in, contract shapes out.
 
-const isGenre = (v) => GENRES.includes(v);
-const isStatus = (v) => STATUSES.includes(v);
-
 const locationShape = (r) => ({
   id: r.id,
   name: r.name,
@@ -63,8 +56,6 @@ const memberShape = (r) => ({
   update_time: r.updated_at,
 });
 
-// A book always carries its branch name; the contract's reference is an object
-// of id and name, so both travel together.
 // Internet Archive records use MARC language codes; a catalog shows the name.
 const LANGUAGES = {
   eng: 'English', fre: 'French', fra: 'French', ger: 'German', deu: 'German',
@@ -103,7 +94,14 @@ function displayDescription(text_) {
   return `${cut.slice(0, stop > 240 ? stop : 700).trim()}…`;
 }
 
-const bookShape = (r) => ({
+// The contract declares some fields optional and no field nullable, so a
+// missing value is left out rather than sent as null.
+const dropNulls = (row) => Object.fromEntries(Object.entries(row).filter(([, v]) => v != null));
+
+// The contract names a book's branch as an object of id and name, and its
+// columns as snake_case versions of the fields below. This is the one place the
+// database's names and the contract's names meet.
+const bookShape = (r) => dropNulls({
   id: r.id,
   title: r.title,
   author: r.author,
@@ -124,7 +122,7 @@ const bookShape = (r) => ({
   update_time: r.updated_at,
 });
 
-const cardShape = (r) => ({
+const cardShape = (r) => dropNulls({
   id: r.id,
   title: r.title,
   author: r.author,
@@ -138,7 +136,7 @@ const cardShape = (r) => ({
   review_count: r.review_count ?? 0,
 });
 
-const reservationShape = (r) => ({
+const reservationShape = (r) => dropNulls({
   id: r.id,
   book: {
     id: r.book_id,
@@ -288,7 +286,25 @@ function keyOfRow(row, columns) {
 // ---------------------------------------------------------------------------
 // Catalog
 
-export const SEARCH_SORTS = ['RELEVANCE', 'TITLE', 'YEAR', 'NEWEST'];
+// The contract's sort vocabulary is a list of field names, each optionally
+// prefixed with -, so `sort=-create_time` is newest first and `sort=author` is
+// alphabetical. Each plan carries its own directions: relevance ranks best
+// match first and breaks ties by newest accession, while the others are plain
+// ascending orders. Every plan ends with the id, so a cursor never repeats or
+// skips a row whose sort key is shared. A leading - reverses only the first
+// column, which keeps the tiebreakers stable.
+function sortPlan(plans, sort) {
+  const names = Object.keys(plans);
+  const [first = names[0]] = Array.isArray(sort) ? sort : [String(sort ?? names[0])];
+  const descending = String(first).startsWith('-');
+  const field = String(first).replace(/^-/, '');
+  const plan = plans[field];
+  if (!plan) throw invalid(`sort must be one of ${names.join(', ')}.`);
+  return {
+    order: plan.order,
+    descending: descending ? [true, ...plan.descending.slice(1)] : plan.descending,
+  };
+}
 
 // Search matches every word against the title, author, and description. Words
 // are bound as parameters, and LIKE metacharacters in the query are escaped so
@@ -309,15 +325,12 @@ function relevance(terms) {
 }
 
 export function searchBooks(db, {
-  text: query = '', genre = null, locationId = null, availableOnly = false,
-  sort = 'RELEVANCE', limit, cursor,
+  text: query = '', genre = null, location_id: locationId = null,
+  available_only: availableOnly = false, sort, limit, cursor,
 } = {}) {
   const trimmed = String(query ?? '').trim();
+  // An empty search has nothing to rank; the page shows a prompt instead.
   if (trimmed.length === 0) throw invalid('Enter a word or two to search for.');
-  if (trimmed.length > 120) throw invalid('Search text must be 120 characters or fewer.');
-  if (genre != null && !isGenre(genre)) throw invalid('That category is not in the catalog.');
-  if (locationId != null && !LOCATION_IDS.includes(locationId)) throw notFound('That branch is not in the catalog.');
-  if (!SEARCH_SORTS.includes(sort)) throw invalid(`sort must be one of ${SEARCH_SORTS.join(', ')}.`);
 
   const terms = trimmed.toLowerCase().split(/\s+/).slice(0, 8);
   const where = [];
@@ -334,19 +347,12 @@ export function searchBooks(db, {
   const source = `${BOOK_SELECT.replace('FROM books b', `, ${score} AS score FROM books b`)}
     WHERE ${where.join(' AND ')}`;
 
-  const order = {
-    RELEVANCE: ['score', 'year', 'title COLLATE NOCASE', 'id'],
-    TITLE: ['title COLLATE NOCASE', 'id'],
-    YEAR: ['year', 'title COLLATE NOCASE', 'id'],
-    NEWEST: ['created_at', 'id'],
-  }[sort];
-  const descending = {
-    RELEVANCE: [false, true, false, false],
-    TITLE: [false, false],
-    YEAR: [false, false, false],
-    NEWEST: [true, false],
-  }[sort];
-
+  const { order, descending } = sortPlan({
+    relevance: { order: ['score', 'created_at', 'id'], descending: [false, true, false] },
+    title: { order: ['title COLLATE NOCASE', 'id'], descending: [false, false] },
+    year: { order: ['year', 'title COLLATE NOCASE', 'id'], descending: [false, false, false] },
+    create_time: { order: ['created_at', 'id'], descending: [true, false] },
+  }, sort);
   const page = readPage(db, {
     inner: source,
     params: [...scoreParams, ...whereParams],
@@ -359,13 +365,9 @@ export function searchBooks(db, {
 }
 
 // The browse path: filter and sort the catalog without search terms.
-export const LIST_SORTS = ['TITLE', 'AUTHOR', 'YEAR', 'NEWEST'];
-
-export function listBooks(db, { title, author, year, genre, locationId, sort = 'TITLE', limit, cursor } = {}) {
-  if (genre != null && !isGenre(genre)) throw invalid('That category is not in the catalog.');
-  if (locationId != null && !LOCATION_IDS.includes(locationId)) throw notFound('That branch is not in the catalog.');
-  if (!LIST_SORTS.includes(sort)) throw invalid(`sort must be one of ${LIST_SORTS.join(', ')}.`);
-
+export function listBooks(db, {
+  title, author, year, genre, location_id: locationId, sort, limit, cursor,
+} = {}) {
   const where = [];
   const params = [];
   if (title) { where.push(`${like('title')}`); params.push(contains(title)); }
@@ -374,14 +376,12 @@ export function listBooks(db, { title, author, year, genre, locationId, sort = '
   if (genre) { where.push('b.genre = ?'); params.push(genre); }
   if (locationId) { where.push('b.location_id = ?'); params.push(locationId); }
 
-  const order = {
-    TITLE: ['title COLLATE NOCASE', 'id'],
-    AUTHOR: ['author COLLATE NOCASE', 'title COLLATE NOCASE', 'id'],
-    YEAR: ['year', 'title COLLATE NOCASE', 'id'],
-    NEWEST: ['created_at', 'id'],
-  }[sort];
-  const descending = { TITLE: [false, false], AUTHOR: [false, false, false], YEAR: [false, false, false], NEWEST: [true, false] }[sort];
-
+  const { order, descending } = sortPlan({
+    title: { order: ['title COLLATE NOCASE', 'id'], descending: [false, false] },
+    author: { order: ['author COLLATE NOCASE', 'title COLLATE NOCASE', 'id'], descending: [false, false, false] },
+    year: { order: ['year', 'title COLLATE NOCASE', 'id'], descending: [false, false, false] },
+    create_time: { order: ['created_at', 'id'], descending: [true, false] },
+  }, sort);
   const page = readPage(db, {
     inner: `${BOOK_SELECT}${where.length ? ` WHERE ${where.join(' AND ')}` : ''}`,
     params,
@@ -398,8 +398,24 @@ const LOCATION_SELECT = `
   FROM locations l
 `;
 
-export function listLocations(db) {
-  return db.prepare(`${LOCATION_SELECT} ORDER BY l.name`).all().map(locationShape);
+// The contract lets a caller filter by name, sort by it, and page the branches
+// like any other list, so this is a page rather than a bare array.
+export function listLocations(db, { name, sort, limit, cursor } = {}) {
+  const where = [];
+  const params = [];
+  if (name) { where.push('lower(l.name) LIKE ?'); params.push(`%${escapeLike(String(name).toLowerCase())}%`); }
+  const { order, descending } = sortPlan({
+    name: { order: ['name COLLATE NOCASE', 'id'], descending: [false, false] },
+  }, sort);
+  const page = readPage(db, {
+    inner: `${LOCATION_SELECT}${where.length ? ` WHERE ${where.join(' AND ')}` : ''}`,
+    params,
+    order,
+    descending,
+    limit,
+    cursor,
+  });
+  return { items: page.items.map(locationShape), next: page.next };
 }
 
 export function getLocation(db, id) {
@@ -422,15 +438,11 @@ export function getBook(db, id) {
 
 const nowIso = () => new Date().toISOString();
 
-const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-
-export function join(db, { displayName, email, password }) {
+// The contract's own field names arrive here unchanged: display_name, email,
+// password, book_id. Nothing renames them on the way in.
+export function join(db, { display_name: displayName, email, password }) {
   const name = String(displayName ?? '').trim();
   const address = String(email ?? '').trim().toLowerCase();
-  if (name.length < 2 || name.length > 80) throw invalid('Name must be between 2 and 80 characters.');
-  if (!EMAIL.test(address) || address.length > 254) throw invalid('Enter a valid email address.');
-  if (typeof password !== 'string' || password.length < 10) throw invalid('Choose a password of at least 10 characters.');
-  if (password.length > 200) throw invalid('Password must be 200 characters or fewer.');
 
   const exists = db.prepare('SELECT 1 FROM members WHERE email = ?').get(address);
   if (exists) throw new LibraryError('ALREADY_EXISTS', 'An account with that email already exists.');
@@ -448,8 +460,6 @@ export function join(db, { displayName, email, password }) {
 
 export function signIn(db, { email, password }) {
   const address = String(email ?? '').trim().toLowerCase();
-  if (!EMAIL.test(address)) throw invalid('Enter the email address on your account.');
-  if (typeof password !== 'string' || password.length === 0) throw invalid('Enter your password.');
   const row = db.prepare('SELECT * FROM members WHERE email = ?').get(address);
   // Verify against a dummy hash when no account matches so timing does not
   // reveal which addresses are registered.
@@ -474,10 +484,13 @@ export function endSession(db, token) {
   if (token) db.prepare('DELETE FROM sessions WHERE token = ?').run(token);
 }
 
+// The session's member, already in the contract's shape: the password hash is
+// never read out of the table, let alone sent.
 export function memberForToken(db, token) {
   if (!token) return null;
   const row = db.prepare(`
-    SELECT m.*, s.expires_at FROM sessions s JOIN members m ON m.id = s.member_id
+    SELECT m.id, m.display_name, m.email, m.joined_at, m.created_at, m.updated_at, s.expires_at
+    FROM sessions s JOIN members m ON m.id = s.member_id
     WHERE s.token = ?
   `).get(token);
   if (!row) return null;
@@ -543,8 +556,7 @@ export function expireHolds(db) {
   return expired.length;
 }
 
-export function reserve(db, memberId_, { bookId: bookId_ }) {
-  if (typeof bookId_ !== 'string' || !/^bk_[0-9]{6}$/.test(bookId_)) throw invalid('Send the book_id of a title in the catalog.');
+export function reserve(db, memberId_, { book_id: bookId_ }) {
   const book = db.prepare('SELECT * FROM books WHERE id = ?').get(bookId_);
   if (!book) throw notFound('That title is not in the catalog.');
   // A second request for the same title returns the claim already held, so a
@@ -655,40 +667,41 @@ export function cancel(db, memberId_, id) {
   });
 }
 
-export function listReservations(db, memberId_, { status, limit, cursor } = {}) {
-  if (status != null && !isStatus(status)) throw invalid('That reservation status is not recognised.');
+// The caller's own claims, newest first. This list is small by nature — one
+// member's live claim per title — so it is returned whole rather than paged.
+export function listReservations(db, memberId_, { status } = {}) {
   const where = ['r.member_id = ?'];
   const params = [memberId_];
   if (status) { where.push('r.status = ?'); params.push(status); }
-  const result = readPage(db, {
-    inner: `${RESERVATION_SELECT} WHERE ${where.join(' AND ')}`,
-    params,
-    order: ['created_at', 'id'],
-    descending: [true, true],
-    limit,
-    cursor,
-  });
-  return { items: result.items.map((r) => withPosition(db, r)), next: result.next };
+  const rows = db.prepare(`${RESERVATION_SELECT} WHERE ${where.join(' AND ')} ORDER BY r.created_at DESC, r.id DESC`)
+    .all(...params);
+  return rows.map((r) => withPosition(db, r));
 }
 
 // ---------------------------------------------------------------------------
 // Reviews
 
-export function listReviews(db, { bookId: bookId_, rating, limit, cursor } = {}) {
-  if (rating != null && (!Number.isInteger(rating) || rating < 1 || rating > 5)) throw invalid('rating must be from 1 to 5.');
+export function listReviews(db, {
+  book_id: bookId_, member_id: memberId_, rating, sort, limit, cursor,
+} = {}) {
   const where = ['1 = 1'];
   const params = [];
   if (bookId_) { where.push('v.book_id = ?'); params.push(bookId_); }
+  if (memberId_) { where.push('v.member_id = ?'); params.push(memberId_); }
   if (rating != null) { where.push('v.rating = ?'); params.push(rating); }
-  const result = readPage(db, {
+  const { order, descending } = sortPlan({
+    rating: { order: ['rating', 'id'], descending: [true, false] },
+    create_time: { order: ['created_at', 'id'], descending: [true, false] },
+  }, sort);
+  const page = readPage(db, {
     inner: `${REVIEW_SELECT} WHERE ${where.join(' AND ')}`,
     params,
-    order: ['created_at', 'id'],
-    descending: [true, true],
+    order,
+    descending,
     limit,
     cursor,
   });
-  return { items: result.items.map(reviewShape), next: result.next };
+  return { items: page.items.map(reviewShape), next: page.next };
 }
 
 export function getReview(db, id) {
@@ -697,17 +710,12 @@ export function getReview(db, id) {
   return reviewShape(row);
 }
 
-function validateReview({ rating, body }) {
-  if (!Number.isInteger(rating) || rating < 1 || rating > 5) throw invalid('Choose a rating from 1 to 5.');
-  const text_ = String(body ?? '').trim();
-  if (text_.length < 20) throw invalid('Write at least 20 characters.');
-  if (text_.length > 1200) throw invalid('Keep the review to 1200 characters or fewer.');
-  return text_;
-}
+// The rating range and body length are the contract's business; here a review
+// only needs its text trimmed before it is stored.
+const reviewText = (body) => String(body ?? '').trim();
 
-export function createReview(db, memberId_, { bookId: bookId_, rating, body }) {
-  if (typeof bookId_ !== 'string' || !/^bk_[0-9]{6}$/.test(bookId_)) throw invalid('Send the book_id of a title in the catalog.');
-  const text_ = validateReview({ rating, body });
+export function createReview(db, memberId_, { book_id: bookId_, rating, body }) {
+  const text_ = reviewText(body);
   if (!db.prepare('SELECT 1 FROM books WHERE id = ?').get(bookId_)) throw notFound('That title is not in the catalog.');
   const existing = db.prepare('SELECT id FROM reviews WHERE book_id = ? AND member_id = ?').get(bookId_, memberId_);
   if (existing) throw new LibraryError('ALREADY_EXISTS', 'You have already reviewed this title. Edit that review instead.');
@@ -724,13 +732,8 @@ export function createReview(db, memberId_, { bookId: bookId_, rating, body }) {
 export function updateReview(db, memberId_, id, { rating, body }) {
   const row = db.prepare('SELECT * FROM reviews WHERE id = ?').get(id);
   if (!row || row.member_id !== memberId_) throw notFound('That review does not exist.');
-  const next = {
-    rating: rating ?? row.rating,
-    body: body ?? row.body,
-  };
-  const text_ = validateReview(next);
   db.prepare('UPDATE reviews SET rating = ?, body = ?, updated_at = ? WHERE id = ?')
-    .run(next.rating, text_, nowIso(), id);
+    .run(rating ?? row.rating, reviewText(body ?? row.body), nowIso(), id);
   return getReview(db, id);
 }
 

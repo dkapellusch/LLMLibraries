@@ -5,8 +5,14 @@ catalog of 5,358 titles drawn from the Internet Archive.
 
 The API is designed in [Muffin Top](https://staging.muffin-top.com/docs/quick-start/):
 one GraphQL schema, `contract/library.graphql`, generates the REST contract in
-`contract/openapi.json`. The server implements that contract; the client speaks
-nothing else.
+`contract/openapi.json`.
+
+The server is *driven* by that document, not merely described by it.
+`src/contract.js` reads it at boot and answers which requests exist, what their
+input may be, and what shape their response has. `src/api.js` contains no
+routes, no parameter parsing, and no validation — only 21 handlers, one per
+operation, named by the contract's own `operationId`. A handler that the
+contract does not describe, or an operation with no handler, fails at startup.
 
 ## Run it
 
@@ -33,14 +39,15 @@ states without any setup.
 ## Check it
 
 ```sh
-npm test             # 32 end-to-end tests over HTTP
+npm test             # 38 end-to-end tests over HTTP
 npm run contract:check   # Muffin Top reports no errors for the schema
 ```
 
 The tests start the server on a temporary database, so they never touch the
 demo data. They cover search and paging, membership, borrowing, renewals, the
-queue, hold expiry, reviews, and a conformance pass that walks every operation
-in `contract/openapi.json`.
+queue, hold expiry, and reviews; a conformance pass then walks every operation
+in `contract/openapi.json`, and a shape pass checks each real response against
+the `required` fields and declared types of the schema it names.
 
 ## What the library does
 
@@ -80,11 +87,12 @@ guideline prefers state changes through `PATCH` on a status field. A
 reservation's lifecycle is a domain action with preconditions, not a field
 write, so the verb is deliberate and the contract says `POST .../renew`.
 
-The server implements the document, including its shapes: `snake_case` fields,
-`application/merge-patch+json` for updates, `application/problem+json` errors
-with the canonical code in `type`, cursor paging with `limit`/`cursor` and
-`self`/`first`/`next` links, and `?embed`-free references rendered as
-`@subset` objects (`{"id": "...", "name": "..."}`).
+Shapes come from the document too: `snake_case` fields, `application/merge-patch+json`
+for updates, `application/problem+json` errors with the canonical code in
+`type`, cursor paging over `limit`/`cursor`, and references rendered as
+`@subset` objects (`{"id": "...", "name": "..."}`). Optional fields are absent
+rather than null, and the client asks for the contract's own sort vocabulary
+(`sort=-create_time`, `sort=author`).
 
 ## The catalog snapshot
 
@@ -105,13 +113,43 @@ is checked in; the app never calls the network.
 
 ```
 contract/library.graphql   the schema; the source of truth
-contract/openapi.json      generated REST contract
+contract/openapi.json      the generated contract, read at boot
+src/contract.js            routes and validates from the contract
+src/api.js                 21 handlers, one per operationId
+src/library.js             the rules: borrowing, queues, renewals, reviews
 src/db.js                  schema, password hashing, transactions
-src/library.js             every rule: borrowing, queues, renewals, reviews
-src/api.js                 the HTTP surface, implementing the contract
 src/ids.js                 typed identifiers
 public/                    the client: no framework, no build
 scripts/fetch-catalog.mjs  rebuilds the catalog snapshot
 scripts/seed.mjs           creates and fills the database
 test/library.test.js       end-to-end tests
 ```
+
+## How the contract is used
+
+```
+library.graphql ──muffin-top──▶ openapi.json ──▶ src/contract.js
+                                                    │
+                                    match()  ────────┤ which requests exist
+                                    validate() ──────┤ patterns, enums, ranges
+                                                    ▼
+                                              src/api.js handlers
+```
+
+Three things follow from that, and they are the reason the contract is worth
+generating rather than describing:
+
+- A malformed id is `400 INVALID_ARGUMENT`, because the schema gives ids a
+  `@pattern`. An unknown id is `404 NOT_FOUND`. The code that decides is the
+  schema's, not a handler's.
+- An out-of-range rating, a short review, a bad email, or an unknown genre is
+  rejected before any handler runs, from the same `@range`, `@length`,
+  `@format`, and enum declarations the contract publishes.
+- `/books/search` wins over `/books/{book-id}` because a literal path segment
+  is more specific than a parameter — resolved from the document, not from the
+  order of `route(...)` calls in a file.
+
+The same rule runs in the other direction: a response is only correct if it
+matches the document. The shape tests request each operation, sign in where
+needed, and walk the reply against the named schema, failing on a missing
+required field, an undeclared field, or a value of the wrong type.
