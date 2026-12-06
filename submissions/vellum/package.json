@@ -4,7 +4,9 @@
   "private": true,
   "type": "module",
   "description": "Vellum — a private library of rare books, with a Muffin Top API contract",
-  "engines": { "node": ">=22.5" },
+  "engines": {
+    "node": ">=22.5"
+  },
   "scripts": {
     "contract": "muffin-top generate contract/library.graphql --to rest --out contract",
     "contract:check": "muffin-top check contract/library.graphql --to rest",
@@ -16,5 +18,8 @@
   },
   "devDependencies": {
     "@muffin-top/cli": "0.1.0-next.0"
+  },
+  "dependencies": {
+    "@muffin-top/engine": "^0.1.0-next.0"
   }
 }

@@ -4,15 +4,16 @@ A private library of rare books, in five branches, for twelve members — and a
 catalog of 5,358 titles drawn from the Internet Archive.
 
 The API is designed in [Muffin Top](https://staging.muffin-top.com/docs/quick-start/):
-one GraphQL schema, `contract/library.graphql`, generates the REST contract in
-`contract/openapi.json`.
+one GraphQL schema, `contract/library.graphql`, rendered by the Muffin Top
+engine.
 
-The server is *driven* by that document, not merely described by it.
-`src/contract.js` reads it at boot and answers which requests exist, what their
-input may be, and what shape their response has. `src/api.js` contains no
-routes, no parameter parsing, and no validation — only 21 handlers, one per
-operation, named by the contract's own `operationId`. A handler that the
-contract does not describe, or an operation with no handler, fails at startup.
+That engine runs *inside the server*, at boot. `src/contract.js` renders the
+schema in process and builds the routing table from it: which requests exist,
+what their input may be, and which error codes each operation declares.
+`src/api.js` contains no routes, no parameter parsing, and no validation — only
+22 handlers, one per operation, named by the contract's own `operationId`. A
+handler that the schema does not describe, or an operation with no handler,
+fails at startup.
 
 ## Run it
 
@@ -39,7 +40,7 @@ states without any setup.
 ## Check it
 
 ```sh
-npm test             # 39 end-to-end tests over HTTP
+npm test             # 40 end-to-end tests over HTTP
 npm run contract:check   # Muffin Top reports no errors for the schema
 ```
 
@@ -73,26 +74,51 @@ editable and deletable by its author. A title shows its mean rating.
 ## The contract
 
 `contract/library.graphql` is the source of truth. Five resources — Location,
-Member, Book, Reservation, Review — with custom methods for search and for the
-reservation lifecycle (`collect`, `renew`, `return`, `cancel`, `mine`).
+Member, Book, Reservation, Review — with custom methods for search, for joining
+and signing in, and for the reservation lifecycle (`collect`, `renew`, `return`,
+`cancel`, `mine`).
+
+The server renders that schema through `@muffin-top/engine` **at boot**, in
+process, and routes from the result. `src/contract.js` holds one table built
+from the engine's own design: every operation, the path Muffin Top gives it, the
+parameters and request body it declares, and the error codes the schema lists.
+Nothing about an endpoint is written twice, and there is no checked-in document
+for the server to fall out of step with.
 
 ```sh
-npm run contract        # regenerate contract/openapi.json
+npm run contract        # write contract/openapi.json for clients and tests
 npm run contract:check  # report problems without writing
 ```
 
-`npm run contract:check` reports no errors. It does report warning
-`rest/verb-free-urls` for each custom method, which is expected: Zalando's
-guideline prefers state changes through `PATCH` on a status field. A
-reservation's lifecycle is a domain action with preconditions, not a field
-write, so the verb is deliberate and the contract says `POST .../renew`.
+`contract/openapi.json` is still generated and checked in, because it is the
+artifact a client generator consumes; the tests walk real responses against it.
+The server itself never reads it — deleting the file breaks only the tests.
+
+What the notation is doing, beyond describing routes:
+
+| Feature | Where it comes from | What the server does |
+| --- | --- | --- |
+| Paths, verbs, parameters | `@resource`, `@query`, `@mutation` | one handler per `operationId` |
+| Validation | `@pattern`, `@length`, `@range`, `@format`, enums | checked before a handler runs |
+| Cursor paging | the style's `limit`/`cursor` | keyset cursor, `self`/`first`/`next` links |
+| Filtering and sorting | `@filterBy`, `@sortBy` | one query parameter and `sort` field per mark |
+| Error codes | standard methods, `@errors` | a handler's undeclared code is refused |
+| References | `@subset` | the id-and-name object the schema names |
+| `?embed=` | `@expandable` | the whole referenced resource |
+| `GET /books/batch` | `@resource(get: MANY)` | a batch fetch by id |
+
+`npm run contract:check` reports no errors. It warns `rest/verb-free-urls` for
+each custom method, which is expected: Zalando's guideline prefers state changes
+through `PATCH` on a status field. A reservation's lifecycle is a domain action
+with preconditions, not a field write, so the verb is deliberate. It also warns
+that a batch get and `mine` return whole lists, which is the tradeoff those two
+operations make: `mine` is one member's own claims, and a batch is explicitly
+bounded by the ids asked for.
 
 Shapes come from the document too: `snake_case` fields, `application/merge-patch+json`
 for updates, `application/problem+json` errors with the canonical code in
-`type`, cursor paging over `limit`/`cursor`, and references rendered as
-`@subset` objects (`{"id": "...", "name": "..."}`). Optional fields are absent
-rather than null, and the client asks for the contract's own sort vocabulary
-(`sort=-create_time`, `sort=author`).
+`type`, and optional fields absent rather than null. The client asks for the
+contract's own sort vocabulary (`sort=-create_time`, `sort=author`).
 
 ## The catalog snapshot
 
@@ -113,9 +139,9 @@ is checked in; the app never calls the network.
 
 ```
 contract/library.graphql   the schema; the source of truth
-contract/openapi.json      the generated contract, read at boot
-src/contract.js            routes and validates from the contract
-src/api.js                 21 handlers, one per operationId
+contract/openapi.json      the generated contract, for clients and tests
+src/contract.js            renders the schema and routes from it
+src/api.js                 22 handlers, one per operationId
 src/library.js             the rules: borrowing, queues, renewals, reviews
 src/db.js                  schema, password hashing, transactions
 src/ids.js                 typed identifiers
@@ -128,12 +154,15 @@ test/library.test.js       end-to-end tests
 ## How the contract is used
 
 ```
-library.graphql ──muffin-top──▶ openapi.json ──▶ src/contract.js
-                                                    │
-                                    match()  ────────┤ which requests exist
-                                    validate() ──────┤ patterns, enums, ranges
-                                                    ▼
-                                              src/api.js handlers
+library.graphql ──@muffin-top/engine (in process, at boot)──▶ src/contract.js
+                                                                  │
+                                            match()  ─────────────┤ which requests exist
+                                            validate()  ──────────┤ patterns, lengths, ranges
+                                            errors per method ────┤ which codes it may fail with
+                                                                  ▼
+                                                            src/api.js handlers
+
+        └────────────── npm run contract ──▶ contract/openapi.json  (clients, tests)
 ```
 
 Three things follow from that, and they are the reason the contract is worth

@@ -88,7 +88,7 @@ enum BookSort {
 }
 
 "A catalogued title and the copies the library holds of it."
-type Book @resource(create: NONE, update: NONE, delete: NONE) {
+type Book @resource(create: NONE, update: NONE, delete: NONE, get: MANY) {
   "Identifier, such as bk_000123."
   id: ID! @pattern(regex: "^bk_[0-9]{6}$")
   "Title as printed on the title page."
@@ -106,7 +106,7 @@ type Book @resource(create: NONE, update: NONE, delete: NONE) {
   "Shelf category."
   genre: Genre! @filterBy
   "Branch where the copies are shelved."
-  location: Location! @filterBy @subset(fields: "{ id name }")
+  location: Location! @filterBy @subset(fields: "{ id name }") @expandable
   "Shelf mark, as written on the book's label."
   shelfMark: String!
   "Copies held by the library."
@@ -141,7 +141,7 @@ type Book @resource(create: NONE, update: NONE, delete: NONE) {
     limit: Int
     "The previous page's next cursor, to get the next page."
     cursor: String
-  ): BookPage! @query
+  ): BookPage! @query @errors(codes: [INVALID_ARGUMENT])
 }
 
 "A search result: enough to choose a title without opening it."

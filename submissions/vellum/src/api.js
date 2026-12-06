@@ -163,12 +163,23 @@ const drafts = {
     return { body: page(result.items, result.next, op, query) };
   },
 
+  // The batch get @resource(get: MANY) generates: ids is a list parameter.
+  batchGetBooks: ({ args }) => ({ body: { items: L.getBooks(db, args.ids) } }),
+
   searchBooks: ({ args }) => {
     const result = L.searchBooks(db, args);
     return { body: { items: result.items, ...(result.next ? { next: result.next } : {}) } };
   },
 
-  getBook: ({ path }) => ({ body: L.getBook(db, path['book-id']) }),
+  // @expandable on a book's branch: ?embed=(location) sends the whole branch
+  // instead of the id-and-name subset.
+  getBook: ({ path, args }) => {
+    const book = L.getBook(db, path['book-id']);
+    if (String(args.embed ?? '').includes('location')) {
+      return { body: { ...book, location: L.getLocation(db, book.location.id) } };
+    }
+    return { body: book };
+  },
 
   // --- accounts -----------------------------------------------------------
 
@@ -331,7 +342,17 @@ async function handle(req, res) {
     return send(res, out.status ?? 200, out.body);
   } catch (err) {
     if (err instanceof Invalid) return problem(res, 'INVALID_ARGUMENT', err.message);
-    if (err instanceof L.LibraryError) return problem(res, err.code, err.message);
+    if (err instanceof L.LibraryError) {
+      // The schema says which codes each method can return. A handler that
+      // fails with something else is a bug, and the document has no response
+      // to describe it, so it is reported as one rather than sent as if
+      // declared.
+      if (!op.errors.has(err.code)) {
+        process.stderr.write(`${op.method} ${op.path} threw undeclared ${err.code}: ${err.message}\n`);
+        return problem(res, 'INTERNAL', 'The library could not complete that request.');
+      }
+      return problem(res, err.code, err.message);
+    }
     process.stderr.write(`${err.stack ?? err}\n`);
     return problem(res, 'INTERNAL', 'The library could not complete that request.');
   }

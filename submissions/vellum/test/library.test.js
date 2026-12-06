@@ -163,6 +163,25 @@ test('a book carries its branch, shelf mark, and live availability', async () =>
   assert.ok(res.body.available_copies <= res.body.copies);
 });
 
+test('the batch get and ?embed are the ones the schema declares', async () => {
+  // Both come from the notation, not from hand-written routes: get: MANY on
+  // Book adds GET /books/batch, and @expandable on its branch adds ?embed.
+  const ids = db.prepare('SELECT id FROM books ORDER BY id LIMIT 2').all().map((r) => r.id);
+  const batch = await client().get('/books/batch', { query: { ids: ids.join(',') } });
+  assert.equal(batch.status, 200);
+  assert.deepEqual(batch.body.items.map((b) => b.id), ids, 'the books come back in the order asked for');
+
+  const missing = await client().get('/books/batch', { query: { ids: `${ids[0]},bk_999999` } });
+  assert.equal(missing.status, 404, 'one missing id fails the whole batch');
+
+  const subset = await client().get(`/books/${ids[0]}`);
+  assert.deepEqual(Object.keys(subset.body.location).sort(), ['id', 'name']);
+
+  const embedded = await client().get(`/books/${ids[0]}`, { query: { embed: '(location)' } });
+  assert.equal(embedded.status, 200);
+  assert.ok(embedded.body.location.address, 'the whole branch is embedded');
+});
+
 test('the contract decides which errors a request gets', async () => {
   // These are the contract's own rules, not mine: a malformed id is
   // INVALID_ARGUMENT (the schema gives ids a pattern), an unknown id is
@@ -531,10 +550,15 @@ test('a member can review a title once', async () => {
   assert.equal(res.body.member.id, db.prepare("SELECT id FROM members WHERE display_name = 'Alice Ash'").get().id);
   reviewId = res.body.id;
 
+  // A second review of the same title is the same request again: it returns
+  // the review already written rather than a conflict, because a create's
+  // declared codes have no ALREADY_EXISTS.
   const again = await alice.post('/reviews', {
     body: { book_id: book, rating: 5, body: 'A second review of the same title should be refused.' },
   });
-  assert.equal(again.status, 409);
+  assert.equal(again.status, 201);
+  assert.equal(again.body.id, reviewId, 'the first review is returned, not a second one');
+  assert.equal(again.body.rating, 4, 'the stored review is unchanged');
 });
 
 test('a review needs a rating in range and real text', async () => {

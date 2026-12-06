@@ -13,7 +13,7 @@ step required.
 
 | Submission | Stack | Inventory | Verification |
 | --- | --- | ---: | --- |
-| [Vellum](submissions/vellum/) | Node.js, `node:sqlite`, vanilla HTML/CSS/JS, **Muffin Top API contract** | 5,358 books, 566 reviews | 39 HTTP tests + contract check |
+| [Vellum](submissions/vellum/) | Node.js, `node:sqlite`, vanilla HTML/CSS/JS, **Muffin Top API contract** | 5,358 books, 566 reviews | 40 HTTP tests + contract check |
 | [Qwen / OMP](submissions/qwen-omp/) | Node.js, SQLite, vanilla HTML/CSS/JS | 6,330 books, 1,601 reviews | 33 end-to-end API checks |
 | [Luna](submissions/luna/) | React, Vite, Express, better-sqlite3 | 5,184 books, 6 seeded reviews | Vitest + TypeScript/Vite build |
 
@@ -36,7 +36,7 @@ npm run seed
 npm start              # http://localhost:4173
 ```
 
-Demo member: `eleanor@vellum.test` · `rare-books`. `npm test` runs 39
+Demo member: `eleanor@vellum.test` · `rare-books`. `npm test` runs 40
 end-to-end tests; `npm run contract:check` validates the schema.
 
 ## Run the default demo

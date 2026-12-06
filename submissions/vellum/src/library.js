@@ -435,6 +435,16 @@ export function getBook(db, id) {
   return bookShape(row);
 }
 
+// The batch get the contract generates from @resource(get: MANY): the books
+// asked for, in the order asked for, or NOT_FOUND if any one is missing.
+export function getBooks(db, ids) {
+  return ids.map((id) => {
+    const row = db.prepare(`${BOOK_SELECT} WHERE b.id = ?`).get(id);
+    if (!row) throw notFound(`The title ${id} is not in the catalog.`);
+    return bookShape(row);
+  });
+}
+
 // ---------------------------------------------------------------------------
 // Accounts
 
@@ -719,8 +729,12 @@ const reviewText = (body) => String(body ?? '').trim();
 export function createReview(db, memberId_, { book_id: bookId_, rating, body }) {
   const text_ = reviewText(body);
   if (!db.prepare('SELECT 1 FROM books WHERE id = ?').get(bookId_)) throw notFound('That title is not in the catalog.');
+  // One review per member per title, so a second POST is the same request
+  // again rather than a conflict: it returns the review already written. That
+  // keeps a double submit harmless, and keeps the operation's errors to the
+  // ones a create declares.
   const existing = db.prepare('SELECT id FROM reviews WHERE book_id = ? AND member_id = ?').get(bookId_, memberId_);
-  if (existing) throw new LibraryError('ALREADY_EXISTS', 'You have already reviewed this title. Edit that review instead.');
+  if (existing) return getReview(db, existing.id);
   return transaction(db, () => {
     const next = db.prepare('SELECT COALESCE(MAX(CAST(substr(id, 4) AS INTEGER)), 0) + 1 AS n FROM reviews').get().n;
     const id = reviewId(next);

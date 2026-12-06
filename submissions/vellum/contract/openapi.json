@@ -341,6 +341,16 @@
               "type": "string",
               "pattern": "^bk_[0-9]{6}$"
             }
+          },
+          {
+            "name": "embed",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^\\((location)(,(location))*\\)$"
+            },
+            "description": "Fields to embed, such as (location). Allowed: location."
           }
         ],
         "responses": {
@@ -350,6 +360,82 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Book"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "INVALID_ARGUMENT",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "type": {
+                          "enum": [
+                            "/problems/invalid-argument"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "type"
+                      ]
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/books/batch": {
+      "get": {
+        "tags": [
+          "Book"
+        ],
+        "operationId": "batchGetBooks",
+        "description": "Gets several books.",
+        "parameters": [
+          {
+            "name": "ids",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "style": "form",
+            "explode": false
+          },
+          {
+            "name": "embed",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^\\((location)(,(location))*\\)$"
+            },
+            "description": "Fields to embed, such as (location). Allowed: location."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BatchGetBooksResponse"
                 }
               }
             }
@@ -472,6 +558,16 @@
             "description": "Fields you can sort by: title, author, year, create_time. Prefix a field with - to sort descending.",
             "style": "form",
             "explode": false
+          },
+          {
+            "name": "embed",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^\\((location)(,(location))*\\)$"
+            },
+            "description": "Fields to embed, such as (location). Allowed: location."
           }
         ],
         "responses": {
@@ -605,6 +701,33 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/BookPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "INVALID_ARGUMENT",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "type": {
+                          "enum": [
+                            "/problems/invalid-argument"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "type"
+                      ]
+                    }
+                  ]
                 }
               }
             }
@@ -1642,23 +1765,30 @@
             "description": "Shelf category."
           },
           "location": {
-            "type": "object",
-            "properties": {
-              "id": {
-                "type": "string",
-                "pattern": "^lc_[a-z]{3,12}$",
-                "description": "Stable identifier, such as lc_ashgrove.",
-                "readOnly": true
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "pattern": "^lc_[a-z]{3,12}$",
+                    "description": "Stable identifier, such as lc_ashgrove.",
+                    "readOnly": true
+                  },
+                  "name": {
+                    "type": "string",
+                    "description": "Branch name.",
+                    "readOnly": true
+                  }
+                },
+                "required": [
+                  "id",
+                  "name"
+                ]
               },
-              "name": {
-                "type": "string",
-                "description": "Branch name.",
-                "readOnly": true
+              {
+                "$ref": "#/components/schemas/Location"
               }
-            },
-            "required": [
-              "id",
-              "name"
             ],
             "description": "Branch where the copies are shelved."
           },
@@ -1728,6 +1858,22 @@
           "review_count",
           "create_time",
           "update_time"
+        ]
+      },
+      "BatchGetBooksResponse": {
+        "description": "The books asked for.",
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Book"
+            },
+            "description": "The books, in the order asked for."
+          }
+        },
+        "required": [
+          "items"
         ]
       },
       "ListBooksResponse": {
