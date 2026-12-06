@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { scryptSync, timingSafeEqual, randomBytes } from 'node:crypto';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
-export const DEFAULT_DB = join(HERE, '..', 'data', 'library.db');
+const DEFAULT_DB = join(HERE, '..', 'data', 'library.db');
 
 const SCHEMA = `
 PRAGMA journal_mode = WAL;

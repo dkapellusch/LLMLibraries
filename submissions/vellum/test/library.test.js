@@ -143,6 +143,16 @@ test('search rejects an empty query with problem details', async () => {
   assert.match(res.body.detail, /Enter a word/);
 });
 
+test('search text is bounded by the contract, not by a handler', async () => {
+  // The 120-character ceiling used to live in hand-written code and was lost
+  // when the contract took over validation. It is declared in the schema now,
+  // so this asserts the document's rule rather than a local copy of it.
+  const res = await client().get('/books/search', { query: { text: 'a'.repeat(200) } });
+  assert.equal(res.status, 400);
+  assert.equal(res.body.type, '/problems/invalid-argument');
+  assert.match(res.body.detail, /at most 120/);
+});
+
 test('a book carries its branch, shelf mark, and live availability', async () => {
   const res = await client().get(`/books/${someBook()}`);
   assert.equal(res.status, 200);

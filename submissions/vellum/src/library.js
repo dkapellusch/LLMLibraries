@@ -9,14 +9,14 @@ import {
   reservationId, reviewId, memberId,
 } from './ids.js';
 
-// The library's terms. Changing one changes both the rules and the copy the
-// client shows, because the client reads them from the API's own wording.
-export const LOAN_DAYS = 21;
-export const HOLD_DAYS = 4;
-export const MAX_RENEWALS = 2;
+// The library's terms. The client shows the same figures (21 days, four days,
+// two renewals) as its own copy, so changing one here means changing the views.
+const LOAN_DAYS = 21;
+const HOLD_DAYS = 4;
+const MAX_RENEWALS = 2;
 
-export const PAGE_DEFAULT = 24;
-export const PAGE_MAX = 60;
+const PAGE_DEFAULT = 24;
+const PAGE_MAX = 60;
 
 const DAY = 24 * 60 * 60 * 1000;
 const iso = (ms) => new Date(ms).toISOString();
@@ -228,6 +228,8 @@ function decodeCursor(cursor, expected) {
   return key;
 }
 
+// The contract declares limit's type but not its floor, so a whole number of at
+// least 1 is checked here; the page-size ceiling is the library's own policy.
 function pageLimit(limit) {
   if (limit == null) return PAGE_DEFAULT;
   if (!Number.isInteger(limit) || limit < 1) throw invalid('limit must be a whole number of at least 1.');
@@ -468,7 +470,7 @@ export function signIn(db, { email, password }) {
   return memberShape(row);
 }
 
-export const SESSION_DAYS = 30;
+const SESSION_DAYS = 30;
 const DUMMY = hashPassword('3f0c0d7e-a-placeholder-password');
 
 export function startSession(db, memberId_) {
@@ -524,7 +526,7 @@ const costsCopy = (r) => r.status === 'ON_LOAN' || r.status === 'READY';
 
 // A copy is spent when it is lent or held behind the desk. Whenever one comes
 // free, the earliest members in line are given a collection window.
-export function advanceQueue(db, bookId_) {
+function advanceQueue(db, bookId_) {
   const book = db.prepare('SELECT copies FROM books WHERE id = ?').get(bookId_);
   if (!book) return;
   const spent = db.prepare(`SELECT COUNT(*) AS n FROM reservations WHERE book_id = ? AND status IN ('READY','ON_LOAN')`).get(bookId_).n;

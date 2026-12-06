@@ -12,8 +12,6 @@ import { fileURLToPath } from 'node:url';
 const HERE = dirname(fileURLToPath(import.meta.url));
 const document = JSON.parse(readFileSync(join(HERE, '..', 'contract', 'openapi.json'), 'utf8'));
 
-export const api = document.info;
-
 // ---------------------------------------------------------------------------
 // Schema resolution. A document uses $ref, allOf for narrowed problem types,
 // oneOf for enums. Resolving once at load keeps the per-request path cheap.
@@ -47,7 +45,7 @@ export class Invalid extends Error {}
 // Validates a value against a JSON Schema fragment and returns the value
 // coerced to its declared type. Only the keywords the generator emits are
 // handled, which is all a contract from this notation can contain.
-export function check(schema, value, field) {
+function check(schema, value, field) {
   const resolved = resolve(schema);
   if (!resolved || value === undefined || value === null) return undefined;
 
@@ -151,10 +149,7 @@ for (const [path, methods] of Object.entries(document.paths)) {
       // A body is declared either as JSON or as a merge patch; both name a
       // schema in components, and that schema is what the request is checked
       // against.
-      body: op.requestBody
-        ? bodySchema(op.requestBody)
-        : null,
-      contentTypes: Object.keys(op.requestBody?.content ?? {}),
+      body: op.requestBody ? bodySchema(op.requestBody) : null,
     });
   }
 }

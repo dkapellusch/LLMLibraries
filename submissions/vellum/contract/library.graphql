@@ -128,7 +128,7 @@ type Book @resource(create: NONE, update: NONE, delete: NONE) {
   "Searches titles, authors, and descriptions. An empty result is a page with no items."
   search(
     "Words to match. Every word must appear in the title, author, or description."
-    text: String!
+    text: String! @length(min: 1, max: 120)
     "Restrict results to one category."
     genre: Genre
     "Restrict results to one branch."
