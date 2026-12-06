@@ -40,7 +40,7 @@ states without any setup.
 ## Check it
 
 ```sh
-npm test             # 40 end-to-end tests over HTTP
+npm test             # 41 end-to-end tests over HTTP
 npm run contract:check   # Muffin Top reports no errors for the schema
 ```
 
@@ -118,7 +118,9 @@ bounded by the ids asked for.
 Shapes come from the document too: `snake_case` fields, `application/merge-patch+json`
 for updates, `application/problem+json` errors with the canonical code in
 `type`, and optional fields absent rather than null. The client asks for the
-contract's own sort vocabulary (`sort=-create_time`, `sort=author`).
+contract's own sort vocabulary (`sort=-create_time`, `sort=author`). A leading
+`-` reverses that field's default order rather than forcing descending, so
+`-rating` means worst first on a list that already reads newest first.
 
 ## The catalog snapshot
 

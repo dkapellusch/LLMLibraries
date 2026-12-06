@@ -707,6 +707,36 @@ test('an authenticated member\'s own responses match their declared shapes', asy
   conforms(responseSchema('/members/sign-out', 'post', 200), out.body, 'POST /members/sign-out');
 });
 
+test('every sortable field the schema declares is one the server can sort', async () => {
+  // The document names the sortable fields in the sort parameter's description,
+  // because an open string array cannot enumerate them. The server's SQL plans
+  // are the other side of that promise, so they must agree.
+  const listed = (path) => {
+    const p = contract.paths[path].get.parameters.find((x) => x.name === 'sort');
+    return p.description.match(/sort by: ([^.]+)\./)?.[1].split(', ') ?? [];
+  };
+  const sorts = {
+    '/books': ['title', 'author', 'year', 'create_time'],
+    '/locations': ['name'],
+    '/reviews': ['rating', 'create_time'],
+  };
+  for (const [path, fields] of Object.entries(sorts)) {
+    assert.deepEqual(listed(path), fields, `${path} declares a different sort vocabulary`);
+    const first = fields[0];
+    const ascending = await client().get(path, { query: { sort: first, limit: 3 } });
+    assert.equal(ascending.status, 200, `${path} sort=${first}`);
+    const descending = await client().get(path, { query: { sort: `-${first}`, limit: 3 } });
+    assert.equal(descending.status, 200, `${path} sort=-${first}`);
+    if (ascending.body.items.length > 1) {
+      assert.notDeepEqual(
+        ascending.body.items.map((i) => i.id),
+        descending.body.items.map((i) => i.id),
+        `${path} reverses its order for a - field`,
+      );
+    }
+  }
+});
+
 test('every documented operation exists at its documented path', async () => {
   const unauthenticated = [];
   for (const [path, ops] of Object.entries(contract.paths)) {

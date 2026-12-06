@@ -137,8 +137,7 @@ const allowSignIn = (ip) => {
 // The library returns a Member already in the contract's shape; the handlers
 // pass it through unchanged.
 
-// A collection page: items and the links the contract declares for a list.
-function page(items, next, op, query) {
+function page({ items, next }, op, query) {
   const self = new URLSearchParams([...query].filter(([k]) => k !== 'cursor'));
   const link = (cursor) => {
     const params = new URLSearchParams(self);
@@ -151,17 +150,12 @@ function page(items, next, op, query) {
 const drafts = {
   // --- catalog ------------------------------------------------------------
 
-  listLocations: ({ args, query }, op) => {
-    const result = L.listLocations(db, args);
-    return { body: page(result.items, result.next, op, query) };
-  },
+  // A list returns the page the contract declares, with its links.
+  listLocations: ({ args, query }, op) => ({ body: page(L.listLocations(db, args), op, query) }),
 
   getLocation: ({ path }) => ({ body: L.getLocation(db, path['location-id']) }),
 
-  listBooks: ({ args, query }, op) => {
-    const result = L.listBooks(db, args);
-    return { body: page(result.items, result.next, op, query) };
-  },
+  listBooks: ({ args, query }, op) => ({ body: page(L.listBooks(db, args), op, query) }),
 
   // The batch get @resource(get: MANY) generates: ids is a list parameter.
   batchGetBooks: ({ args }) => ({ body: { items: L.getBooks(db, args.ids) } }),
@@ -235,10 +229,7 @@ const drafts = {
 
   // --- reviews ------------------------------------------------------------
 
-  listReviews: ({ args, query }, op) => {
-    const result = L.listReviews(db, args);
-    return { body: page(result.items, result.next, op, query) };
-  },
+  listReviews: ({ args, query }, op) => ({ body: page(L.listReviews(db, args), op, query) }),
 
   getReview: ({ path }) => ({ body: L.getReview(db, path['review-id']) }),
 

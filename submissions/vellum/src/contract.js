@@ -28,8 +28,6 @@ if (rendered.isErr()) {
 const { files, design } = rendered.value;
 const document = JSON.parse(files[0].content);
 
-export const api = document.info;
-
 // ---------------------------------------------------------------------------
 // Schema resolution. The document uses $ref for models, oneOf for enums, and
 // allOf for narrowed problem types. Resolving once at load keeps the request
@@ -65,7 +63,7 @@ export class Invalid extends Error {}
 // Validates a value against a schema fragment and returns it as its declared
 // type. Only the keywords the notation emits are handled, which is all a
 // contract from it can contain.
-export function check(schema, value, field) {
+function check(schema, value, field) {
   const resolved = resolve(schema);
   if (!resolved || value === undefined || value === null) return undefined;
 

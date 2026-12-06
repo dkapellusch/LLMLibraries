@@ -302,9 +302,14 @@ function sortPlan(plans, sort) {
   const field = String(first).replace(/^-/, '');
   const plan = plans[field];
   if (!plan) throw invalid(`sort must be one of ${names.join(', ')}.`);
+  // A leading - reverses the field's default direction rather than forcing it
+  // to descending: reviews default to newest first, so -rating has to mean the
+  // opposite of what rating means.
   return {
     order: plan.order,
-    descending: descending ? [true, ...plan.descending.slice(1)] : plan.descending,
+    descending: descending
+      ? [!plan.descending[0], ...plan.descending.slice(1)]
+      : plan.descending,
   };
 }
 
