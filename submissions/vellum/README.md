@@ -39,7 +39,7 @@ states without any setup.
 ## Check it
 
 ```sh
-npm test             # 38 end-to-end tests over HTTP
+npm test             # 39 end-to-end tests over HTTP
 npm run contract:check   # Muffin Top reports no errors for the schema
 ```
 
