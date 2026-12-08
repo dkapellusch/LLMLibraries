@@ -1,0 +1,77 @@
+{% extends "base.html" %}
+{% block title %}Catalogue{% endblock %}
+{% block content %}
+
+<header class="page-head">
+  <h1>Catalogue</h1>
+  <p class="page-sub">{{ '{:,}'.format(total) }} {% if total == 1 %}title{% else %}titles{% endif %}
+     {% if q or subject or location or shelf_only %}match your filters{% else %}in the collection{% endif %}.</p>
+</header>
+
+<form class="filters" method="get" action="{{ url_for('library.catalog') }}">
+  <input class="search" type="search" name="q" value="{{ q }}"
+         placeholder="Title or author" aria-label="Search the catalogue">
+  <select name="subject" aria-label="Subject">
+    <option value="">All subjects</option>
+    {% for s in subjects %}
+      <option value="{{ s }}" {% if s == subject %}selected{% endif %}>{{ s }}</option>
+    {% endfor %}
+  </select>
+  <select name="location" aria-label="Location">
+    <option value="">All locations</option>
+    {% for l in locations %}
+      <option value="{{ l.id }}" {% if l.id|string == location %}selected{% endif %}>{{ l.name }}</option>
+    {% endfor %}
+  </select>
+  <select name="sort" aria-label="Sort by">
+    <option value="title" {% if sort == 'title' %}selected{% endif %}>Title A–Z</option>
+    <option value="author" {% if sort == 'author' %}selected{% endif %}>Author A–Z</option>
+    <option value="oldest" {% if sort == 'oldest' %}selected{% endif %}>Oldest first</option>
+    <option value="newest" {% if sort == 'newest' %}selected{% endif %}>Newest first</option>
+    <option value="recent" {% if sort == 'recent' %}selected{% endif %}>Recently accessioned</option>
+  </select>
+  <label class="check"><input type="checkbox" name="shelf" value="1"
+     {% if shelf_only %}checked{% endif %}> On shelf now</label>
+  <button class="btn" type="submit">Search</button>
+</form>
+
+{% if books %}
+<ol class="results">
+  {% for b in books %}
+  <li class="result">
+    <div class="result-main">
+      <a class="result-title" href="{{ url_for('library.book', book_id=b.id) }}">{{ b.title }}</a>
+      <span class="result-author">{{ b.author }} · {{ b.year }}</span>
+    </div>
+    <div class="result-meta">
+      <span class="tag">{{ b.subject }}</span>
+      <span class="rarity rarity-{{ b.rarity|lower }}">{{ b.rarity }}</span>
+      {% if b.n_shelf %}
+        <span class="avail avail-ok">{{ b.n_shelf }} of {{ b.n_copies }} on shelf</span>
+      {% else %}
+        <span class="avail avail-out">all copies out{% if b.n_queued %} · {{ b.n_queued }} waiting{% endif %}</span>
+      {% endif %}
+    </div>
+  </li>
+  {% endfor %}
+</ol>
+
+{% if pages > 1 %}
+<nav class="pager" aria-label="Pagination">
+  {% if page > 1 %}
+    <a rel="prev" href="{{ url_for('library.catalog', q=q, subject=subject, location=location,
+        shelf='1' if shelf_only else none, sort=sort, page=page - 1) }}">&larr; Newer</a>
+  {% endif %}
+  <span>Page {{ page }} of {{ pages }}</span>
+  {% if page < pages %}
+    <a rel="next" href="{{ url_for('library.catalog', q=q, subject=subject, location=location,
+        shelf='1' if shelf_only else none, sort=sort, page=page + 1) }}">Older &rarr;</a>
+  {% endif %}
+</nav>
+{% endif %}
+
+{% else %}
+<p class="empty">Nothing matched. Try a broader search.</p>
+{% endif %}
+
+{% endblock %}

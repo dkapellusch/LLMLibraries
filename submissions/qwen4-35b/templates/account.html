@@ -1,0 +1,100 @@
+{% extends "base.html" %}
+{% block title %}My library{% endblock %}
+{% block content %}
+
+<header class="page-head">
+  <h1>My library</h1>
+  <p class="page-sub">{{ member.name }} &middot; card {{ member.card_no }}
+     &middot; member since {{ member.joined|datefmt }}</p>
+</header>
+
+<section class="account-section">
+  <h2>On loan <span class="count">{{ loans|length }}</span></h2>
+  {% if loans %}
+  <table class="table">
+    <thead>
+      <tr><th>Title</th><th>Held at</th><th>Due</th><th class="actions">&nbsp;</th></tr>
+    </thead>
+    <tbody>
+      {% for loan in loans %}
+      <tr>
+        <td>
+          <a href="{{ url_for('library.book', book_id=loan.book_id) }}">{{ loan.title }}</a><br>
+          <span class="quiet">{{ loan.author }}</span>
+        </td>
+        <td>{{ loan.location }}</td>
+        <td>
+          {{ loan.due_on|datefmt }}
+          {% if loan.due_on < today %}<span class="badge badge-overdue">overdue</span>{% endif %}
+          {% if loan.renewals %}<br><span class="quiet">renewed {{ loan.renewals }}&times;</span>{% endif %}
+        </td>
+        <td class="actions">
+          <form class="inline" method="post" action="{{ url_for('library.renew', loan_id=loan.id) }}">
+            <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+            <button class="btn btn-small" type="submit">Renew</button>
+          </form>
+          <form class="inline" method="post" action="{{ url_for('library.return_loan', loan_id=loan.id) }}">
+            <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+            <button class="btn btn-small btn-quiet" type="submit">Return</button>
+          </form>
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <p class="empty">Nothing out. <a href="{{ url_for('library.catalog') }}">The catalogue</a> is waiting.</p>
+  {% endif %}
+</section>
+
+<section class="account-section">
+  <h2>Ready for collection <span class="count">{{ ready|length }}</span></h2>
+  {% if ready %}
+  <ul class="account-list">
+    {% for r in ready %}
+    <li>
+      <div>
+        <a href="{{ url_for('library.book', book_id=r.book_id) }}">{{ r.title }}</a>
+        <span class="quiet">{{ r.author }} &middot; {{ r.location }}</span>
+      </div>
+      <span class="row-actions">
+        <form class="inline" method="post" action="{{ url_for('library.pickup', reservation_id=r.id) }}">
+          <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+          <button class="btn btn-small btn-primary" type="submit">Collect</button>
+        </form>
+        <form class="inline" method="post" action="{{ url_for('library.cancel_reservation', reservation_id=r.id) }}">
+          <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+          <button class="btn btn-small btn-quiet" type="submit">Cancel</button>
+        </form>
+      </span>
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <p class="empty">No copies held for you.</p>
+  {% endif %}
+</section>
+
+<section class="account-section">
+  <h2>In the queue <span class="count">{{ queued|length }}</span></h2>
+  {% if queued %}
+  <ul class="account-list">
+    {% for r in queued %}
+    <li>
+      <div>
+        <a href="{{ url_for('library.book', book_id=r.book_id) }}">{{ r.title }}</a>
+        <span class="quiet">{{ r.author }} &middot; position {{ r.position }}</span>
+      </div>
+      <form class="inline" method="post" action="{{ url_for('library.cancel_reservation', reservation_id=r.id) }}">
+        <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+        <button class="btn btn-small btn-quiet" type="submit">Leave queue</button>
+      </form>
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <p class="empty">Not waiting on anything.</p>
+  {% endif %}
+</section>
+
+{% endblock %}

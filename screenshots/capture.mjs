@@ -77,6 +77,13 @@ const apps = {
     await go(p, b + "/login"); await login(p, "eleanor@ashdown.example", "bookshelf");
     await go(p, b + "/me"); await s("4-account");
   } },
+  "qwen4-35b": { base: "http://127.0.0.1:5001", async run(p, b, s) {
+    await go(p, b + "/"); await s("1-home");
+    await go(p, b + "/catalog?q=garden"); await s("2-search");
+    await go(p, b + "/book/1"); await s("3-book");
+    await go(p, b + "/login"); await login(p, "peregrine.quill@example.com", "open-stack");
+    await go(p, b + "/account"); await s("4-account");
+  } },
   "sol-library": { base: "http://127.0.0.1:4173", async run(p, b, s) {
     await go(p, b + "/#catalog"); await s("1-home");
     await search(p, "almanac"); await s("2-search");

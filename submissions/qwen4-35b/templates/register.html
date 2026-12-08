@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block title %}Join the library{% endblock %}
+{% block content %}
+
+<div class="narrow">
+  <h1>Join the library</h1>
+  <p class="page-sub">Membership is free. Your card arrives with your first loan.</p>
+
+  <form class="form" method="post">
+    <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+    <label class="field">Name
+      <input type="text" name="name" required autocomplete="name" value="{{ name }}" autofocus>
+    </label>
+    <label class="field">Email
+      <input type="email" name="email" required autocomplete="email" value="{{ email }}">
+    </label>
+    <label class="field">Password
+      <input type="password" name="password" required autocomplete="new-password" minlength="8">
+    </label>
+    <label class="field">Confirm password
+      <input type="password" name="confirm" required autocomplete="new-password" minlength="8">
+    </label>
+    <button class="btn btn-primary btn-block" type="submit">Create membership</button>
+  </form>
+
+  <p class="quiet">Already a member? <a href="{{ url_for('library.login') }}">Sign in</a>.</p>
+</div>
+
+{% endblock %}

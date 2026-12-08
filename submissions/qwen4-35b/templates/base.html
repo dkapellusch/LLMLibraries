@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}The Shelf — a private lending library{% endblock %}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+
+  <header class="masthead">
+    <div class="wrap masthead-inner">
+      <a class="wordmark" href="{{ url_for('library.home') }}">The Shelf</a>
+      <nav class="nav" aria-label="Primary">
+        <a href="{{ url_for('library.catalog') }}">Catalogue</a>
+        <a href="{{ url_for('library.locations') }}">Locations</a>
+        {% if member %}
+          <a href="{{ url_for('library.account') }}">My library</a>
+          <form class="inline" method="post" action="{{ url_for('library.logout') }}">
+            <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+            <button type="submit" class="navlink">Sign out</button>
+          </form>
+        {% else %}
+          <a href="{{ url_for('library.login') }}">Sign in</a>
+          <a href="{{ url_for('library.register') }}">Join</a>
+        {% endif %}
+      </nav>
+    </div>
+  </header>
+
+  {% with messages = get_flashed_messages(with_categories=true) %}
+    {% if messages %}
+      <div class="wrap">
+        <ul class="flashes">
+          {% for category, message in messages %}
+            <li class="flash flash-{{ category }}">{{ message }}</li>
+          {% endfor %}
+        </ul>
+      </div>
+    {% endif %}
+  {% endwith %}
+
+  <main id="main" class="wrap">
+    {% block content %}{% endblock %}
+  </main>
+
+  <footer class="foot">
+    <div class="wrap foot-inner">
+      <p>The Shelf is a private lending library. Copies are held across several quiet
+         rooms; loans run three weeks, with two renewals unless another member is waiting.</p>
+      <p class="foot-fine">Members&rsquo; enquiries to the librarian.</p>
+    </div>
+  </footer>
+</body>
+</html>

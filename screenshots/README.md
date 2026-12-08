@@ -16,6 +16,7 @@ account page after signing in. Submissions are unmodified.
 | [inkling-2-mini-iq4xs](#inkling-2-mini-iq4xs) | The Athenaeum | Node.js, server-rendered, no dependencies | `reader / library-reader` |
 | [inkling-2-mini-mac-mlx](#inkling-2-mini-mac-mlx) | The Reading List | Node.js, built-in SQLite, hash-routed single page, no dependencies | `member1@members.example / member` |
 | [qwen3.8-flash-next](#qwen38-flash-next) | Ashdown Library | Python, Flask, SQLite, server-rendered | `eleanor@ashdown.example / bookshelf` |
+| [qwen4-35b](#qwen4-35b) | The Shelf | Python, Flask, stdlib `sqlite3`, server-rendered | `peregrine.quill@example.com / open-stack` |
 
 ## vellum
 
@@ -106,3 +107,13 @@ The search box does not work: in public/app.js, goCatalog's <code>location</code
 | <img src="qwen3.8-flash-next/1-home.png" width="420" alt="Ashdown Library: home"> | <img src="qwen3.8-flash-next/2-search.png" width="420" alt="Ashdown Library: search results"> |
 | **Book** | **Account** |
 | <img src="qwen3.8-flash-next/3-book.png" width="420" alt="Ashdown Library: book page"> | <img src="qwen3.8-flash-next/4-account.png" width="420" alt="Ashdown Library: member account"> |
+
+## qwen4-35b
+
+**The Shelf** — [source](../submissions/qwen4-35b/). Qwen4-35B-A3B (Unsloth UD-Q5_K_XL, local llama.cpp) through OMP, captured on 2026-12-08. Run for these captures from the submission directory: `python -m venv .venv && .venv/bin/pip install -r requirements.txt && .venv/bin/python -m library.seed --reset && .venv/bin/python -m library` (serves on 5001).
+
+| Home | Search |
+| --- | --- |
+| <img src="qwen4-35b/1-home.png" width="420" alt="The Shelf: home"> | <img src="qwen4-35b/2-search.png" width="420" alt="The Shelf: search results"> |
+| **Book** | **Account** |
+| <img src="qwen4-35b/3-book.png" width="420" alt="The Shelf: book page"> | <img src="qwen4-35b/4-account.png" width="420" alt="The Shelf: member account"> |

@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% block content %}
+
+<section class="hero">
+  <h1>Rare books,<br>quietly kept.</h1>
+  <p class="lede">The Shelf lends {{ '{:,}'.format(stats.books) }} volumes of natural
+     history, philosophy, cartography and the fine arts — held across
+     {{ stats.locations }} reading rooms and open to members.</p>
+  <p class="hero-actions">
+    <a class="btn btn-primary" href="{{ url_for('library.catalog') }}">Browse the catalogue</a>
+    {% if not member %}
+      <a class="btn" href="{{ url_for('library.register') }}">Become a member</a>
+    {% endif %}
+  </p>
+</section>
+
+<dl class="stats">
+  <div><dt>Titles</dt><dd>{{ '{:,}'.format(stats.books) }}</dd></div>
+  <div><dt>Volumes</dt><dd>{{ '{:,}'.format(stats.copies) }}</dd></div>
+  <div><dt>Rooms</dt><dd>{{ stats.locations }}</dd></div>
+  <div><dt>Members</dt><dd>{{ stats.members }}</dd></div>
+  <div><dt>Reviews</dt><dd>{{ '{:,}'.format(stats.reviews) }}</dd></div>
+</dl>
+
+<section class="accessions">
+  <h2>Recent accessions</h2>
+  <ol class="accession-list">
+    {% for b in accessions %}
+    <li>
+      <span class="acc-year">{{ b.year }}</span>
+      <a class="acc-title" href="{{ url_for('library.book', book_id=b.id) }}">{{ b.title }}</a>
+      <span class="acc-author">{{ b.author }}</span>
+      <span class="acc-avail {% if b.n_shelf %}avail-ok{% else %}avail-out{% endif %}">
+        {% if b.n_shelf %}{{ b.n_shelf }} of {{ b.n_copies }} on shelf{% else %}all copies out{% endif %}
+      </span>
+    </li>
+    {% endfor %}
+  </ol>
+</section>
+
+{% endblock %}

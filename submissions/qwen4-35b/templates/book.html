@@ -1,0 +1,139 @@
+{% extends "base.html" %}
+{% block title %}{{ book.title }}{% endblock %}
+{% block content %}
+
+<div class="book-layout">
+  <article class="book-main">
+    <p class="kicker">{{ book.subject }}</p>
+    <h1>{{ book.title }}</h1>
+    <p class="book-byline">{{ book.author }} &middot; {{ book.year }} &middot; {{ book.imprint }}</p>
+
+    <div class="prose">
+      <p>{{ book.description }}</p>
+    </div>
+
+    <section class="reviews">
+      <h2>Reader reviews
+        {% if rating_n %}
+          <span class="rating-summary">
+            <span class="stars" aria-label="{{ '%.1f'|format(rating_avg) }} out of 5">{% for i in range(1, 6) %}{{ '★' if i <= rating_avg|round else '☆' }}{% endfor %}</span>
+            {{ '%.1f'|format(rating_avg) }} &middot; {{ rating_n }} {% if rating_n == 1 %}review{% else %}reviews{% endif %}
+          </span>
+        {% else %}
+          <span class="rating-summary">none yet</span>
+        {% endif %}
+      </h2>
+
+      {% if member and not my_review %}
+        <form class="review-form" method="post" action="{{ url_for('library.review', book_id=book.id) }}">
+          <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+          <label class="field">Your rating
+            <select name="rating">
+              {% for r in [5, 4, 3, 2, 1] %}
+                <option value="{{ r }}" {% if r == 4 %}selected{% endif %}>
+                  {{ '★' * r }}{{ '☆' * (5 - r) }}
+                </option>
+              {% endfor %}
+            </select>
+          </label>
+          <label class="field">Your review
+            <textarea name="text" rows="4" required
+                      placeholder="What did you make of it?"></textarea>
+          </label>
+          <button class="btn btn-primary" type="submit">Post review</button>
+        </form>
+      {% elif not member %}
+        <p class="quiet"><a href="{{ url_for('library.login', next=url_for('library.book', book_id=book.id)) }}">Sign in</a>
+           to write a review.</p>
+      {% endif %}
+
+      {% for r in reviews %}
+        <article class="review {% if my_review and r.id == my_review.id %}review-mine{% endif %}">
+          <header>
+            <span class="stars" aria-label="{{ r.rating }} out of 5">{% for i in range(1, 6) %}{{ '★' if i <= r.rating else '☆' }}{% endfor %}</span>
+            <span class="reviewer">{{ r.member_name }}</span>
+            <span class="review-date">{{ r.written_on|datefmt }}</span>
+          </header>
+          <p>{{ r.text }}</p>
+        </article>
+      {% endfor %}
+    </section>
+  </article>
+
+  <aside class="book-side">
+    <div class="card">
+      <p class="rarity-line">
+        <span class="rarity rarity-{{ book.rarity|lower }}">{{ book.rarity }}</span>
+        <span class="quiet">{{ book.pages }} pages</span>
+      </p>
+
+      {% if not member %}
+        <p class="quiet side-note">Sign in to borrow or reserve this title.</p>
+        <a class="btn btn-primary btn-block"
+           href="{{ url_for('library.login', next=url_for('library.book', book_id=book.id)) }}">Sign in</a>
+
+      {% elif loan %}
+        <p class="status status-onloan">On loan to you until {{ loan.due_on|datefmt }}.</p>
+        <form method="post" action="{{ url_for('library.return_loan', loan_id=loan.id) }}">
+          <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+          <button class="btn btn-block" type="submit">Return this copy</button>
+        </form>
+
+      {% elif reservation and reservation.state == 'ready' %}
+        <p class="status status-ready">A copy is held for you.</p>
+        <form method="post" action="{{ url_for('library.pickup', reservation_id=reservation.id) }}">
+          <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+          <button class="btn btn-primary btn-block" type="submit">Collect the held copy</button>
+        </form>
+        <form method="post" action="{{ url_for('library.cancel_reservation', reservation_id=reservation.id) }}">
+          <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+          <button class="btn btn-quiet btn-block" type="submit">Cancel reservation</button>
+        </form>
+
+      {% elif reservation and reservation.state == 'queued' %}
+        <p class="status status-queued">In the queue &mdash; position {{ position }}.</p>
+        <form method="post" action="{{ url_for('library.cancel_reservation', reservation_id=reservation.id) }}">
+          <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+          <button class="btn btn-quiet btn-block" type="submit">Leave the queue</button>
+        </form>
+
+      {% elif on_shelf %}
+        <p class="status status-ok">{{ on_shelf }} {% if on_shelf == 1 %}copy{% else %}copies{% endif %} on the shelf.</p>
+        <form method="post" action="{{ url_for('library.borrow', book_id=book.id) }}">
+          <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+          <button class="btn btn-primary btn-block" type="submit">Borrow this title</button>
+        </form>
+
+      {% else %}
+        <p class="status status-out">Every copy is out.</p>
+        <form method="post" action="{{ url_for('library.reserve', book_id=book.id) }}">
+          <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+          <button class="btn btn-primary btn-block" type="submit">Reserve &mdash; join the queue</button>
+        </form>
+      {% endif %}
+
+      {% if queue_depth %}
+        <p class="queue-note">{{ queue_depth }} member{{ 's' if queue_depth > 1 }} waiting.</p>
+      {% endif %}
+    </div>
+
+    <div class="card">
+      <h2 class="card-title">Holdings</h2>
+      <ul class="holdings">
+        {% for h in holdings %}
+          <li>
+            <span class="holding-name">{{ h.name }}</span>
+            <span class="holding-avail {% if h.shelf %}avail-ok{% else %}avail-out{% endif %}">
+              {% if h.shelf %}{{ h.shelf }} of {{ h.total }} on shelf{% else %}all out{% endif %}
+            </span>
+          </li>
+        {% endfor %}
+      </ul>
+      {% if shelfmark %}
+        <p class="shelfmark">Shelfmark <span class="mono">{{ shelfmark }}</span></p>
+      {% endif %}
+    </div>
+  </aside>
+</div>
+
+{% endblock %}

@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% block title %}{{ loc.name }}{% endblock %}
+{% block content %}
+
+<header class="page-head">
+  <p class="kicker"><a href="{{ url_for('library.locations') }}">&larr; All locations</a></p>
+  <h1>{{ loc.name }}</h1>
+  <p class="page-sub">{{ loc.address }} &middot; opened {{ loc.opened }} &middot; {{ loc.hours }}</p>
+  <p class="page-sub">{{ '{:,}'.format(total) }} volumes shelved here.</p>
+</header>
+
+{% if rows %}
+<table class="table">
+  <thead>
+    <tr><th>Title</th><th>Shelfmark</th><th class="num">Copies</th><th class="num">On shelf</th></tr>
+  </thead>
+  <tbody>
+    {% for r in rows %}
+    <tr>
+      <td>
+        <a href="{{ url_for('library.book', book_id=r.book_id) }}">{{ r.title }}</a><br>
+        <span class="quiet">{{ r.author }} &middot; {{ r.year }}</span>
+      </td>
+      <td class="mono">{{ r.shelf }}</td>
+      <td class="num">{{ r.n_copies }}</td>
+      <td class="num {% if r.n_shelf == 0 %}avail-out{% else %}avail-ok{% endif %}">{{ r.n_shelf }}</td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+
+{% if pages > 1 %}
+<nav class="pager" aria-label="Pagination">
+  {% if page > 1 %}
+    <a rel="prev" href="{{ url_for('library.location', location_id=loc.id, page=page - 1) }}">&larr; Newer</a>
+  {% endif %}
+  <span>Page {{ page }} of {{ pages }}</span>
+  {% if page < pages %}
+    <a rel="next" href="{{ url_for('library.location', location_id=loc.id, page=page + 1) }}">Older &rarr;</a>
+  {% endif %}
+</nav>
+{% endif %}
+{% else %}
+<p class="empty">Nothing is shelved here yet.</p>
+{% endif %}
+
+{% endblock %}
